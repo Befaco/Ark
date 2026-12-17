@@ -70,12 +70,10 @@ All of them run in the browser and talk to the Ark over USB:
 
 ## Hardware
 
-The schematics of the two boards are in [`docs/hardware/`](docs/hardware/):
+Schematics of the two boards, in PDF:
 
-| Board | PDF | Eagle 9 |
-|---|---|---|
-| Core | [ARK_CORE_V1a.pdf](docs/hardware/ARK_CORE_V1a.pdf) | [ARK_CORE_V1.sch](docs/hardware/ARK_CORE_V1.sch) |
-| Control | [ARK_Control_V1.pdf](docs/hardware/ARK_Control_V1.pdf) | [ARK_Control_V1.sch](docs/hardware/ARK_Control_V1.sch) |
+- [Core board](docs/hardware/ARK_CORE_V1a.pdf)
+- [Control board](docs/hardware/ARK_Control_V1.pdf)
 
 ## Credits and licenses
 
