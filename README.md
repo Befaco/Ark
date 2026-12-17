@@ -75,12 +75,35 @@ Schematics of the two boards, in PDF:
 - [Core board](docs/hardware/ARK_CORE_V1a.pdf)
 - [Control board](docs/hardware/ARK_Control_V1.pdf)
 
-## Credits and licenses
+## Credits
+
+**Hardware and software**: the Tesseract Modular and Befaco team.
+
+**Ark's sample library**: David Synth, and Ocean Swift Synthesis (wavetables).
+
+**Beta testers**:
+
+- Alberto (Numerico)
+- Alex Theakston (Mylar Melodies)
+- Andrew Kuttor
+- Espinoza
+- Fernando Clemente
+- Fredrik Larsson (Krumelur)
+- Jon Modular
+- Juan Antonio Moreno (Ombracle)
+- Juan Valverde (Perla)
+- Leos Hort (HRTL)
+- Pablo Rizo
+- Patricia Usero (Puntalaberinto)
+
+**Third-party code**:
 
 - [PJRC](https://www.pjrc.com/) for the Teensy, its core and the Teensy Audio Library.
 - [h4yn0nnym0u5e](https://github.com/h4yn0nnym0u5e) for the dynamic-updates core and Audio library.
 - [Mutable Instruments](https://github.com/pichenettes/eurorack) (Émilie Gillet) for Plaits and stmlib, the base
   of several devices and FX.
+
+## Licenses
 
 Ark firmware and tools: [PolyForm Noncommercial 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.md). Documentation and
 hardware schematics: [CC BY-NC-SA 4.0](LICENSES/CC-BY-NC-SA-4.0.txt). See [LICENSE.md](LICENSE.md) for what you can and
