@@ -3,7 +3,7 @@
 **Ark** is a 16-track sequencer and synthesizer by Tesseract Modular and Befaco. This repository holds its
 firmware source code and hardware schematics, and is the place to report bugs and propose improvements.
 
-![The Ark: sequencer panel on the left, synth panel with the screen and the jacks on the right](docs/images/ark.jpg)
+<p align="center"><img src="docs/images/ark.jpg" width="80%" alt="The Ark: sequencer panel on the left, synth panel with the screen and the jacks on the right"></p>
 
 > **Just want to update your Ark?** You don't need this repository. Use our web updater at
 > **[tesseractmodular.com/ARK](https://tesseractmodular.com/ARK/)**: connect the Ark by USB and follow the steps
