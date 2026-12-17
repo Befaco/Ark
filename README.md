@@ -1,8 +1,7 @@
 # [Ark](https://www.befaco.org/ark/)
 
 **Ark** is a 16-track sequencer and synthesizer by Tesseract Modular and Befaco. This repository holds its
-hardware schematics and licenses, and is the place to report bugs and propose improvements. The firmware
-source code will be published here too.
+firmware source code and hardware schematics, and is the place to report bugs and propose improvements.
 
 <!-- TODO: photo of the Ark -->
 
@@ -10,7 +9,7 @@ source code will be published here too.
 > **[tesseractmodular.com/ARK](https://tesseractmodular.com/ARK/)**: connect the Ark by USB and follow the steps
 > (Chrome or Edge).
 >
-> This repository is for people who want to study the hardware and, once it is published, the source code.
+> This repository is for people who want to study the hardware and the source code.
 
 The latest **[Ark User Manual](https://www.befaco.org/docs/Ark/ARK_user_manual.pdf)** is available here.
 
