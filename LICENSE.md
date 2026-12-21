@@ -78,7 +78,7 @@ This project contains code originating from third-party projects, including the 
 
 Each of those components remains under its original license and keeps its copyright notices. Nothing in our licensing terms is intended to remove, restrict, or modify the rights granted by those licenses: you may use those parts under their own terms, including commercially where their license allows it. Our non-commercial condition applies only to the code we wrote and to our changes.
 
-A list of third-party components, authors, copyright notices, and licenses is in `THIRD_PARTY_LICENSES.md`, published with the source code.
+A list of third-party components, authors, copyright notices, and licenses is in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 
 ## Documentation
 

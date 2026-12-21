@@ -1,0 +1,5 @@
+{
+  "board": "teensy41",
+  "version": "1.10",
+  "file": "firmware/ARK_core_1.10.hex"
+}

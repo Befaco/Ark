@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARK · File Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --surface: #131316;
+    --surface-2: #1a1a1f;
+    --surface-3: #222228;
+    --border: #2a2a32;
+    --border-hover: #3a3a44;
+    --text: #e8e8ec;
+    --text-dim: #8888a0;
+    --text-muted: #55556a;
+    --accent: #00d4aa;
+    --accent-dim: #00d4aa33;
+    --accent-glow: #00d4aa22;
+    --danger: #ff4466;
+    --danger-dim: #ff446633;
+    --warn: #ffaa33;
+    --warn-dim: #ffaa3333;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--bg);
+  }
+
+  .logo-text {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+  }
+
+  .logo-text span {
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .btn:hover { border-color: var(--border-hover); background: var(--surface-3); }
+
+  .btn-accent {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .btn-accent:hover { opacity: 0.9; background: var(--accent); }
+
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { background: var(--danger-dim); border-color: var(--danger); }
+
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* ── Status indicator ── */
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    transition: background 0.3s ease;
+  }
+
+  .status-dot.connected {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-dim);
+  }
+
+  .status-dot.waiting {
+    background: var(--warn);
+    animation: pulse 1s ease infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .status-dot.error {
+    background: var(--danger);
+  }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+
+  .breadcrumb-item {
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.15s;
+  }
+
+  .breadcrumb-item:hover { color: var(--text); background: var(--surface-3); }
+  .breadcrumb-item.active { color: var(--text); cursor: default; }
+  .breadcrumb-item.active:hover { background: none; }
+  .breadcrumb-sep { color: var(--text-muted); }
+
+  .toolbar-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  /* ── Main content ── */
+  .main {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 110px);
+  }
+
+  /* ── File list ── */
+  .file-list-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .file-list-container::-webkit-scrollbar { width: 6px; }
+  .file-list-container::-webkit-scrollbar-track { background: transparent; }
+  .file-list-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .file-list-header {
+    display: grid;
+    grid-template-columns: 32px 1fr 100px 120px 80px;
+    padding: 6px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+
+  .file-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 100px 120px 80px;
+    padding: 8px 16px;
+    align-items: center;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.1s ease;
+    font-size: 13px;
+  }
+
+  .file-row:hover { background: var(--surface-2); }
+  .file-row.selected { background: var(--accent-dim); }
+
+  .file-icon {
+    font-size: 18px;
+    opacity: 0.7;
+  }
+
+  .file-preview {
+    width: 28px;
+    height: 28px;
+    margin-left: -5px;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .file-preview:hover { opacity: 1; background: var(--surface-3); }
+  .file-preview.active { opacity: 1; background: var(--accent-dim); }
+
+  .file-name {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .file-size, .file-date {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .file-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .file-row:hover .file-actions { opacity: 1; }
+
+  .file-action-btn {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: var(--surface-3);
+    color: var(--text-dim);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.15s;
+  }
+
+  .file-action-btn:hover { color: var(--text); background: var(--border); }
+  .file-action-btn.delete:hover { color: var(--danger); background: var(--danger-dim); }
+
+  /* ── Drop zone ── */
+  .dropzone {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 212, 170, 0.05);
+    border: 2px dashed var(--accent);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    pointer-events: none;
+  }
+
+  .dropzone.active { display: flex; }
+
+  .dropzone-text {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .dropzone-sub {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 16px;
+    color: var(--text-muted);
+  }
+
+  .empty-state-icon { font-size: 48px; opacity: 0.3; }
+  .empty-state-text { font-family: var(--mono); font-size: 14px; }
+  .empty-state-hint { font-size: 13px; color: var(--text-muted); }
+
+  /* ── Progress bar ── */
+  .progress-bar-container {
+    display: none;
+    padding: 12px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .progress-bar-container.active { display: block; }
+
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .progress-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .progress-track {
+    height: 4px;
+    background: var(--surface-3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.2s ease;
+    width: 0%;
+  }
+
+  /* ── Log panel ── */
+  .log-panel {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    max-height: 150px;
+    overflow-y: auto;
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.8;
+  }
+
+  .log-panel::-webkit-scrollbar { width: 4px; }
+  .log-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-entry { display: flex; gap: 8px; }
+  .log-time { color: var(--text-muted); }
+  .log-msg.error { color: var(--danger); }
+  .log-msg.success { color: var(--accent); }
+  .log-msg.warn { color: var(--warn); }
+
+  /* ── Confirm dialog ── */
+  .dialog-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: rgba(0,0,0,0.6);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dialog-overlay.active { display: flex; }
+
+  .dialog {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    max-width: 400px;
+    width: 90%;
+  }
+
+  .dialog-title {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 12px;
+  }
+
+  .dialog-text {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+    line-height: 1.5;
+  }
+
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    .file-list-header,
+    .file-row {
+      grid-template-columns: 32px 1fr 80px;
+    }
+    .file-date, .file-list-header > :nth-child(4) { display: none; }
+    .file-actions, .file-list-header > :nth-child(5) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">A</div>
+    <div class="logo-text"><a href="../" title="ARK main page" style="color:inherit;text-decoration:none">ARK</a> <span>· File Manager</span></div>
+  </div>
+  <div class="header-actions">
+    <div class="status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Disconnected</span>
+    </div>
+    <button class="btn btn-accent" id="connectBtn" onclick="toggleConnection()">
+      ⏻ Connect
+    </button>
+  </div>
+</header>
+
+<!-- Toolbar -->
+<div class="toolbar">
+  <div class="breadcrumb" id="breadcrumb">
+    <span class="breadcrumb-item active" data-path="/">/sd</span>
+  </div>
+  <div class="toolbar-actions">
+    <button class="btn btn-sm" onclick="createFolder()" id="mkdirBtn" disabled>
+      + Folder
+    </button>
+    <button class="btn btn-sm" onclick="triggerUpload()" id="uploadBtn" disabled>
+      ↑ Files
+    </button>
+    <button class="btn btn-sm" onclick="uploadFolder()" id="uploadFolderBtn" disabled>
+      ↑ Folder
+    </button>
+    <button class="btn btn-sm" onclick="downloadWholeCard()" id="downloadCardBtn" title="Download everything on the microSD to a folder on this computer" disabled>
+      ↓ Whole SD
+    </button>
+    <button class="btn btn-sm" onclick="refreshFiles()" id="refreshBtn" disabled>
+      ↻ Refresh
+    </button>
+  </div>
+</div>
+
+<!-- Main content -->
+<div class="main">
+  <div class="file-list-header">
+    <span></span>
+    <span>Name</span>
+    <span>Size</span>
+    <span>Modified</span>
+    <span></span>
+  </div>
+
+  <div class="file-list-container" id="fileList">
+    <div class="empty-state">
+      <div class="empty-state-icon">⊘</div>
+      <div class="empty-state-text">Not connected</div>
+      <div class="empty-state-hint">Enable File Manager on your ARK, then click Connect</div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-bar-container" id="progressContainer">
+    <div class="progress-info">
+      <span id="progressLabel">Uploading...</span>
+      <span class="progress-right">
+        <span id="progressPercent">0%</span>
+        <button class="btn btn-sm btn-danger" id="progressCancelBtn" style="display:none" onclick="cancelTreeDownload()">Cancel</button>
+      </span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <!-- Log panel -->
+  <div class="log-panel" id="logPanel"></div>
+</div>
+
+<!-- Drop zone overlay -->
+<div class="dropzone" id="dropzone">
+  <div class="dropzone-text">Drop files here</div>
+  <div class="dropzone-sub">WAV files will be uploaded to current directory</div>
+</div>
+
+<!-- Confirm dialog -->
+<div class="dialog-overlay" id="dialogOverlay">
+  <div class="dialog">
+    <div class="dialog-title" id="dialogTitle">Confirm</div>
+    <div class="dialog-text" id="dialogText">Are you sure?</div>
+    <div class="dialog-actions">
+      <button class="btn btn-sm" onclick="closeDialog()">Cancel</button>
+      <button class="btn btn-sm btn-danger" id="dialogConfirmBtn" onclick="dialogConfirm()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="fileInput" multiple accept=".wav,.WAV" style="display:none" onchange="handleFileSelect(event)">
+
+<script>
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let port = null;
+let reader = null;
+let writer = null;
+let readableStreamClosed = null;
+let writableStreamClosed = null;
+let connected = false;
+let currentPath = '/';
+let selectedFile = null;
+let dialogCallback = null;
+let waitingForHandshake = false;
+let handshakeTimeout = null;
+let firmwareFeatures = [];
+
+function setStatus(state, text) {
+  const dot = document.getElementById('statusDot');
+  const label = document.getElementById('statusText');
+  dot.className = 'status-dot' + (state !== 'off' ? ' ' + state : '');
+  label.textContent = text;
+}
+
+// ── Blacklist config ──
+// Add protected paths/patterns here. Upload & delete are blocked, download always works.
+const BLACKLIST = {
+  // Exact directory paths where upload/delete is forbidden (with trailing /)
+  paths: [
+    // '/',           // root directory
+    // '/system/',    // example protected folder
+  ],
+  // Exact filenames protected everywhere
+  files: [
+    // 'config.bin',
+  ],
+  // File extensions protected everywhere (without dot)
+  extensions: [
+    // 'bin',
+  ],
+};
+
+function isProtected(filePath, fileName) {
+  // Check if current directory is blacklisted
+  const dir = currentPath.endsWith('/') ? currentPath : currentPath + '/';
+  if (BLACKLIST.paths.includes(dir)) return true;
+
+  // Check filename
+  if (fileName && BLACKLIST.files.includes(fileName)) return true;
+
+  // Check extension
+  if (fileName) {
+    const ext = fileName.split('.').pop().toLowerCase();
+    if (BLACKLIST.extensions.includes(ext)) return true;
+  }
+
+  return false;
+}
+
+function canUploadHere() {
+  const dir = currentPath.endsWith('/') ? currentPath : currentPath + '/';
+  return !BLACKLIST.paths.includes(dir);
+}
+
+// Protocol commands (to match Teensy implementation)
+const CMD = {
+  LIST:     'LS',
+  UPLOAD:   'UP',
+  DOWNLOAD: 'DN',
+  PARTIAL:  'DP',
+  VERSION:  'VR',
+  DELETE:   'RM',
+  MKDIR:    'MK',
+  INFO:     'NF',
+  ACK:      'OK',
+  ERROR:    'ER',
+  DATA:     'DA',
+  END:      'ED',
+};
+
+// ═══════════════════════════════════════════════
+//  CONNECTION
+// ═══════════════════════════════════════════════
+async function toggleConnection() {
+  if (connected || waitingForHandshake) {
+    await disconnect();
+  } else {
+    await connectSerial();
+  }
+}
+
+async function connectSerial(knownPort = null) {
+  try {
+    if (!('serial' in navigator)) {
+      log('WebSerial not supported in this browser', 'error');
+      return;
+    }
+
+    // Safety: if port still exists from failed cleanup, clean first
+    if (port) {
+      await cleanupPort();
+      await sleep(500);
+    }
+
+    port = knownPort || await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200, bufferSize: 65536 }); // The default of 255 bytes is small for data blocks of 4 KB
+
+    const textDecoder = new TextDecoderStream();
+    const textEncoder = new TextEncoderStream();
+    readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+    writableStreamClosed = textEncoder.readable.pipeTo(port.writable);
+
+    reader = textDecoder.readable.getReader();
+    writer = textEncoder.writable.getWriter();
+
+    // Send HELLO so Teensy restarts handshake if it's in command loop
+    await writer.write('HELLO\n');
+
+    // Show waiting state
+    setStatus('waiting', 'Waiting for ARK...');
+    log('Connecting...', 'warn');
+    document.getElementById('connectBtn').innerHTML = '⏻ Cancel';
+    document.getElementById('connectBtn').className = 'btn btn-danger';
+
+    // Start reading and wait for handshake
+    waitingForHandshake = true;
+    readLoop();
+    if (knownPort) keepSayingHello();
+
+    // Timeout after 15 seconds
+    handshakeTimeout = setTimeout(() => {
+      if (waitingForHandshake) {
+        waitingForHandshake = false;
+        log('ARK did not respond. With an older firmware, open Computer Link on the ARK first (Samples & Files).', 'error');
+        disconnect();
+      }
+    }, knownPort ? 25000 : 15000);
+
+  } catch (err) {
+    log('Connection failed: ' + err.message, 'error');
+  }
+}
+
+async function cleanupPort() {
+  const r = reader;
+  const w = writer;
+  const p = port;
+  const rsc = readableStreamClosed;
+  const wsc = writableStreamClosed;
+
+  reader = null;
+  writer = null;
+  port = null;
+  readableStreamClosed = null;
+  writableStreamClosed = null;
+  rememberArkLink(false);
+  stopAsked = false;
+  connected = false;
+  waitingForHandshake = false;
+  firmwareFeatures = [];
+  responseBuffer = '';
+  if (handshakeTimeout) { clearTimeout(handshakeTimeout); handshakeTimeout = null; }
+  resetSerialQueue();
+  stopPreview();
+  previewCache.clear();
+
+  try { if (r) await r.cancel(); } catch (e) {}
+  try { if (rsc) await rsc.catch(() => {}); } catch (e) {}
+  try { if (w) await w.close(); } catch (e) {}
+  try { if (wsc) await wsc.catch(() => {}); } catch (e) {}
+  try { if (p) await p.close(); } catch (e) {}
+
+  updateConnectionUI();
+}
+
+async function disconnect() {
+  // Send EXIT command to Teensy
+  if (connected && writer) {
+    try {
+      await writer.write('EX\n');
+      await sleep(300);
+    } catch (e) {}
+  }
+
+  await cleanupPort();
+  log('Disconnected', 'warn');
+  showEmpty('Not connected', 'Click Connect to start');
+}
+
+function updateConnectionUI() {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  const btn = document.getElementById('connectBtn');
+
+  dot.className = 'status-dot' + (connected ? ' connected' : '');
+  text.textContent = connected ? 'Connected' : 'Disconnected';
+  btn.innerHTML = connected ? '⏻ Disconnect' : '⏻ Connect';
+  btn.className = connected ? 'btn btn-danger' : 'btn btn-accent';
+
+  document.getElementById('uploadBtn').disabled = !connected;
+  document.getElementById('uploadFolderBtn').disabled = !connected;
+  document.getElementById('downloadCardBtn').disabled = !connected;
+  document.getElementById('refreshBtn').disabled = !connected;
+  document.getElementById('mkdirBtn').disabled = !connected;
+}
+
+// ═══════════════════════════════════════════════
+//  SERIAL COMMUNICATION
+// ═══════════════════════════════════════════════
+let responseBuffer = '';
+
+// Lines from the ARK wait here until the current command asks for them, so
+// none is lost if it arrives while the web is still sending something.
+let lineQueue = [];
+let lineWaiter = null;
+
+// The serial port can only do one thing at a time: everything that talks to
+// the ARK goes through withSerial(), and each task runs when the previous ends.
+let serialQueue = Promise.resolve();
+
+function withSerial(task) {
+  const run = serialQueue.then(() => {
+    lineQueue = []; // Anything left over belongs to a command that already finished
+    return task();
+  });
+  serialQueue = run.catch(() => {});
+  return run;
+}
+
+function resetSerialQueue() {
+  serialQueue = Promise.resolve();
+  lineQueue = [];
+  if (lineWaiter) {
+    const waiter = lineWaiter;
+    lineWaiter = null;
+    clearTimeout(waiter.timer);
+    waiter.reject(new Error('Disconnected'));
+  }
+}
+
+function deliverLine(line) {
+  if (lineWaiter) {
+    const waiter = lineWaiter;
+    lineWaiter = null;
+    clearTimeout(waiter.timer);
+    waiter.resolve(line);
+  } else {
+    lineQueue.push(line);
+  }
+}
+
+function receiveLine(timeoutMs) {
+  if (lineQueue.length > 0) return Promise.resolve(lineQueue.shift());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      lineWaiter = null;
+      reject(new Error('Timeout'));
+    }, timeoutMs);
+    lineWaiter = { resolve, reject, timer };
+  });
+}
+
+async function sendLine(text) {
+  if (!writer) throw new Error('Not connected');
+  await writer.write(text + '\n');
+}
+
+async function readLoop() {
+  try {
+    while (true) {
+      if (!reader) break;
+      const { value, done } = await reader.read();
+      if (done) break;
+      responseBuffer += value;
+
+      while (responseBuffer.includes('\n')) {
+        const idx = responseBuffer.indexOf('\n');
+        const line = responseBuffer.slice(0, idx).trim();
+        responseBuffer = responseBuffer.slice(idx + 1);
+
+        // Handshake
+        if (waitingForHandshake && line === 'ARK_FM_READY') {
+          waitingForHandshake = false;
+          if (handshakeTimeout) { clearTimeout(handshakeTimeout); handshakeTimeout = null; }
+          await writer.write('OK\n');
+          connected = true;
+          updateConnectionUI();
+          log('ARK File Manager mode active', 'success');
+          currentPath = '/';
+          detectFirmware().then(refreshFiles);
+          continue;
+        }
+
+        // ARK exited (button/encoder on device)
+        if (line === 'BYE') {
+          log('ARK exited File Manager mode', 'warn');
+          showEmpty('ARK disconnected', 'Reconnect when ready');
+          await cleanupPort();
+          return;
+        }
+
+        // Ignore stale beacons
+        if (line === 'ARK_FM_READY') continue;
+
+        // The ARK is playing: ask before stopping it
+        if (line === 'ARK_FM_PLAYING') { await onArkPlaying(); continue; }
+
+        // Normal command response
+        deliverLine(line);
+      }
+    }
+  } catch (e) {
+    if (connected || waitingForHandshake) {
+      log('Connection lost', 'error');
+      showEmpty('Connection lost', 'Click Connect to reconnect');
+      await cleanupPort();
+    }
+  }
+}
+
+// Detect physical USB disconnect
+// ── Between ARK pages (samples, files, wavetables) the ARK stays in Computer Link: in the same tab,
+//    the next page connects by itself to the port the browser already allowed ──
+const ARK_LINK_KEY = 'arkLinked';
+// The ARK answers ARK_FM_PLAYING to HELLO while it plays: ask here, and LINK makes it stop and connect
+let stopAsked = false;
+async function onArkPlaying() {
+  if (stopAsked || !waitingForHandshake) return;   // several HELLO, several answers: ask once
+  stopAsked = true;
+  if (handshakeTimeout) { clearTimeout(handshakeTimeout); handshakeTimeout = null; }
+  if (!confirm('The ARK is playing. Stop it and connect?')) {
+    log('Not connected: the ARK keeps playing', 'warn');
+    await cleanupPort();
+    return;
+  }
+  if (!writer) return;
+  await writer.write('LINK\n');
+  handshakeTimeout = setTimeout(async () => {
+    if (!waitingForHandshake) return;
+    log('ARK did not respond', 'error');
+    await cleanupPort();
+  }, 15000);
+}
+function rememberArkLink(on) {
+  try { if (on) sessionStorage.setItem(ARK_LINK_KEY, '1'); else sessionStorage.removeItem(ARK_LINK_KEY); } catch (e) {}
+}
+async function linkedArkPort() {
+  try {
+    if (!('serial' in navigator) || sessionStorage.getItem(ARK_LINK_KEY) !== '1') return null;
+    const ports = await navigator.serial.getPorts();
+    return ports.find(p => p.getInfo().usbVendorId === 0x16C0) || null;
+  } catch (e) { return null; }
+}
+// The ARK may still be finishing what the last page asked (an upload waits up to 15 s): say HELLO again until it answers
+function keepSayingHello() {
+  const timer = setInterval(() => {
+    if (!waitingForHandshake || !writer || stopAsked) { clearInterval(timer); return; }
+    writer.write('HELLO\n').catch(() => {});
+  }, 2000);
+}
+window.addEventListener('pagehide', () => { if (connected) rememberArkLink(true); });
+linkedArkPort().then(p => { if (p) { log('Reconnecting to the ARK...', 'warn'); connectSerial(p); } });
+
+navigator.serial?.addEventListener('disconnect', async (e) => {
+  if (connected || waitingForHandshake) {
+    log('USB disconnected', 'error');
+    showEmpty('USB disconnected', 'Reconnect cable and try again');
+    await cleanupPort();
+  }
+});
+
+// Send a command and wait for its one-line answer. Only for use inside withSerial().
+async function exchange(cmd, timeoutMs = 5000) {
+  await sendLine(cmd);
+  return receiveLine(timeoutMs);
+}
+
+function sendCommand(cmd, timeoutMs) {
+  return withSerial(() => exchange(cmd, timeoutMs));
+}
+
+// Firmwares from before VR ignore it without answering, so they are told apart
+// by waiting a moment here and never sending them a command they don't know.
+const VERSION_REPLY_TIMEOUT_MS = 1000;
+
+async function detectFirmware() {
+  firmwareFeatures = [];
+  try {
+    const parts = (await sendCommand(CMD.VERSION, VERSION_REPLY_TIMEOUT_MS)).split('|');
+    if (parts[0] === CMD.VERSION) {
+      firmwareFeatures = (parts[2] || '').split(',');
+      log('ARK firmware ' + (parseInt(parts[1]) / 100).toFixed(2));
+    }
+  } catch (e) {}
+
+  if (connected && !firmwareFeatures.includes(CMD.PARTIAL)) {
+    log('Sample preview needs a newer ARK firmware', 'warn');
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  FILE OPERATIONS
+// ═══════════════════════════════════════════════
+async function refreshFiles() {
+  if (!connected) return;
+
+  try {
+    const response = await sendCommand(CMD.LIST + '|' + currentPath);
+    const files = JSON.parse(response);
+    renderFileList(files);
+    updateBreadcrumb();
+
+    // Update upload buttons based on blacklist
+    const uploadOk = canUploadHere();
+    document.getElementById('uploadBtn').disabled = !uploadOk;
+    document.getElementById('uploadBtn').title = uploadOk ? '' : 'Upload not allowed here';
+    document.getElementById('uploadFolderBtn').disabled = !uploadOk;
+    document.getElementById('uploadFolderBtn').title = uploadOk ? '' : 'Upload not allowed here';
+  } catch (err) {
+    log('Could not list files: ' + err.message, 'error');
+  }
+}
+
+function navigateTo(path) {
+  currentPath = path;
+  refreshFiles();
+}
+
+function navigateUp() {
+  if (currentPath === '/') return;
+  const parts = currentPath.split('/').filter(Boolean);
+  parts.pop();
+  currentPath = '/' + (parts.length ? parts.join('/') + '/' : '');
+  if (currentPath === '//') currentPath = '/';
+  refreshFiles();
+}
+
+async function deleteFile(name) {
+  if (isProtected(currentPath, name)) {
+    log('Protected: cannot delete ' + name, 'error');
+    return;
+  }
+  const fullPath = currentPath + (currentPath.endsWith('/') ? '' : '/') + name;
+  showDialog(
+    'Delete file',
+    `Are you sure you want to delete "${name}"?`,
+    async () => {
+      try {
+        await sendCommand(CMD.DELETE + '|' + fullPath);
+        previewCache.clear();
+        log('Deleted: ' + name, 'success');
+        refreshFiles();
+      } catch (err) {
+        log('Delete failed: ' + err.message, 'error');
+      }
+    }
+  );
+}
+
+// The bytes of a DA| line, or null if the line is damaged
+function decodeDataLine(line) {
+  if (!line.startsWith('DA|')) return null;
+  try {
+    const binary = atob(line.slice(3));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Send a DN or DP command and collect the data it answers with.
+// Only for use inside withSerial().
+async function receiveFileData(cmd, progressCallback) {
+  // Expect OK|fileSize
+  const response = await exchange(cmd);
+  if (!response.startsWith(CMD.ACK)) {
+    throw new Error(response);
+  }
+
+  const fileSize = parseInt(response.split('|')[1]) || 0;
+
+  // Receive base64 chunks until ED
+  const chunks = [];
+  let totalReceived = 0;
+
+  // Only shown when a transfer fails, to tell apart what went wrong:
+  // a block or OK lost on the way, a stalled computer, or damaged data
+  let lastLineAt = performance.now();
+  let lastAckMs = 0;
+  let badLines = 0;
+  let firstBadLine = '';
+  const failureDetails = () => {
+    const secondsAgo = ((performance.now() - lastLineAt) / 1000).toFixed(1);
+    const bad = badLines > 0 ? `, ${badLines} damaged lines, first: "${firstBadLine}"` : '';
+    return `[got ${totalReceived} of ${fileSize} bytes, last line ${secondsAgo} s ago, its OK took ${Math.round(lastAckMs)} ms${bad}]`;
+  };
+
+  try {
+    while (true) {
+      const line = await receiveLine(10000);
+
+      if (line === 'ED') break;
+      if (line.startsWith(CMD.ERROR)) throw new Error(line);
+      lastLineAt = performance.now();
+
+      const bytes = decodeDataLine(line);
+      if (bytes) {
+        chunks.push(bytes);
+        totalReceived += bytes.length;
+        if (progressCallback) progressCallback(totalReceived, fileSize);
+      } else {
+        badLines++;
+        if (badLines === 1) firstBadLine = line.slice(0, 40);
+      }
+
+      // Send ACK for flow control. Also after a damaged line: the ARK is waiting
+      // for it, and the serial port would stay stuck for seconds without it
+      const ackStart = performance.now();
+      await sendLine(CMD.ACK);
+      lastAckMs = performance.now() - ackStart;
+    }
+  } catch (err) {
+    throw new Error(`${err.message} ${failureDetails()}`);
+  }
+
+  if (badLines > 0) throw new Error(`damaged data ${failureDetails()}`);
+
+  // Combine chunks
+  const totalLength = chunks.reduce((sum, c) => sum + c.length, 0);
+  const combined = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  return { data: combined, fileSize };
+}
+
+async function downloadFileBytes(fullPath, progressCallback) {
+  const { data, fileSize } = await withSerial(() => receiveFileData(CMD.DOWNLOAD + '|' + fullPath, progressCallback));
+  if (data.length !== fileSize) {
+    throw new Error(`got ${data.length} of ${fileSize} bytes`);
+  }
+  return data;
+}
+
+async function downloadFile(name) {
+  const fullPath = currentPath + (currentPath.endsWith('/') ? '' : '/') + name;
+  log('Downloading: ' + name);
+
+  const progressContainer = document.getElementById('progressContainer');
+  const progressFill = document.getElementById('progressFill');
+  const progressLabel = document.getElementById('progressLabel');
+  const progressPercent = document.getElementById('progressPercent');
+
+  progressContainer.classList.add('active');
+  progressLabel.textContent = `Downloading ${name}`;
+
+  try {
+    const data = await downloadFileBytes(fullPath, (received, total) => {
+      const pct = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
+      progressFill.style.width = pct + '%';
+      progressPercent.textContent = pct + '%';
+    });
+
+    const blob = new Blob([data], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    log('Downloaded: ' + name + ' (' + formatSize(data.length) + ')', 'success');
+
+    progressFill.style.width = '100%';
+    progressPercent.textContent = '100%';
+    progressLabel.textContent = 'Download complete';
+    await sleep(1000);
+  } catch (err) {
+    log('Download failed: ' + err.message, 'error');
+  }
+
+  progressContainer.classList.remove('active');
+  progressFill.style.width = '0%';
+}
+
+// ── Folder download (File System Access API) ──────────────────
+
+// Folders that computers leave on a card by themselves, not worth copying
+const SKIPPED_SYSTEM_DIRS = ['System Volume Information', '$RECYCLE.BIN', '.Spotlight-V100', '.Trashes', '.fseventsd'];
+
+// Collects every file and subfolder under remotePath. A folder that can't be
+// read is noted and skipped, so it doesn't stop the rest of the download.
+async function listFilesRecursive(remotePath, result = { files: [], dirs: [], unreadableDirs: [] }) {
+  let entries;
+  try {
+    entries = JSON.parse(await sendCommand(CMD.LIST + '|' + remotePath));
+  } catch (err) {
+    if (!connected) throw err;
+    result.unreadableDirs.push(remotePath);
+    return result;
+  }
+
+  for (const entry of entries) {
+    const entryPath = remotePath + (remotePath.endsWith('/') ? '' : '/') + entry.name;
+    if (entry.type === 'dir') {
+      if (SKIPPED_SYSTEM_DIRS.includes(entry.name)) continue;
+      result.dirs.push(entryPath);
+      await listFilesRecursive(entryPath, result);
+    } else {
+      result.files.push({ path: entryPath, name: entry.name, size: entry.size || 0 });
+    }
+  }
+  return result;
+}
+
+async function getLocalDir(baseDir, parts) {
+  let dirHandle = baseDir;
+  for (const dirName of parts) {
+    dirHandle = await dirHandle.getDirectoryHandle(dirName, { create: true });
+  }
+  return dirHandle;
+}
+
+function formatTimeLeft(seconds) {
+  if (seconds < 60) return 'less than 1 min left';
+  return `about ${Math.round(seconds / 60)} min left`;
+}
+
+const TREE_DOWNLOAD_RETRIES = 3;
+
+let treeDownloadActive = false;
+let treeDownloadCancelled = false;
+
+function cancelTreeDownload() {
+  treeDownloadCancelled = true;
+  document.getElementById('progressLabel').textContent = 'Cancelling after this file...';
+}
+
+function downloadFolder(name) {
+  return downloadTree(pathInCurrentDir(name), name);
+}
+
+function downloadWholeCard() {
+  const today = new Date().toISOString().slice(0, 10);
+  return downloadTree('/', 'ARK-SD-' + today);
+}
+
+// Copies remotePath and everything under it into a new folder called localName
+async function downloadTree(remotePath, localName) {
+  if (!connected) return;
+
+  // Check File System Access API support
+  if (!('showDirectoryPicker' in window)) {
+    log('Your browser does not support folder downloads. Use Chrome or Edge.', 'error');
+    return;
+  }
+
+  if (treeDownloadActive) {
+    log('Another folder download is still running', 'warn');
+    return;
+  }
+
+  let localDir;
+  try {
+    localDir = await window.showDirectoryPicker({ mode: 'readwrite' });
+  } catch (e) {
+    return; // User cancelled
+  }
+
+  log('Downloading folder: ' + localName);
+  treeDownloadActive = true;
+  treeDownloadCancelled = false;
+
+  const progressContainer = document.getElementById('progressContainer');
+  const progressFill = document.getElementById('progressFill');
+  const progressLabel = document.getElementById('progressLabel');
+  const progressPercent = document.getElementById('progressPercent');
+  const cancelBtn = document.getElementById('progressCancelBtn');
+
+  progressContainer.classList.add('active');
+  cancelBtn.style.display = '';
+  progressPercent.textContent = '0%';
+  progressLabel.textContent = `Scanning ${localName}...`;
+
+  try {
+    // Get list of all files recursively
+    const { files, dirs, unreadableDirs } = await listFilesRecursive(remotePath);
+
+    for (const dir of unreadableDirs) {
+      log('Could not read folder: ' + dir, 'error');
+    }
+
+    if (files.length === 0 && dirs.length === 0) {
+      if (unreadableDirs.length === 0) log('Folder is empty', 'warn');
+      return;
+    }
+
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    log(`Found ${files.length} files to download (${formatSize(totalBytes)})`);
+
+    // Create the root folder in the destination, and the subfolders (empty ones too)
+    const baseDir = await localDir.getDirectoryHandle(localName, { create: true });
+    const prefix = remotePath.endsWith('/') ? remotePath : remotePath + '/';
+    for (const dir of dirs) {
+      await getLocalDir(baseDir, dir.slice(prefix.length).split('/'));
+    }
+
+    // Download each file. What fails is tried again at the end, as most
+    // failures are one-offs: the same file downloads fine the next time
+    const startTime = performance.now();
+    let doneBytes = 0;
+    let saved = 0;
+    let pending = files;
+
+    for (let attempt = 0; attempt <= TREE_DOWNLOAD_RETRIES && pending.length > 0 && !treeDownloadCancelled; attempt++) {
+      if (attempt > 0) {
+        log(`Trying ${pending.length} failed files again (${attempt}/${TREE_DOWNLOAD_RETRIES})`, 'warn');
+        await sleep(1000);
+      }
+
+      const failed = [];
+
+      for (let i = 0; i < pending.length && !treeDownloadCancelled; i++) {
+        const file = pending[i];
+        // Get relative path from the selected folder
+        const parts = file.path.slice(prefix.length).split('/');
+        const fileName = parts.pop();
+
+        const showProgress = (received) => {
+          const bytes = doneBytes + received;
+          const pct = totalBytes > 0 ? Math.min(100, Math.round((bytes / totalBytes) * 100)) : 0;
+          progressFill.style.width = pct + '%';
+          progressPercent.textContent = pct + '%';
+          if (treeDownloadCancelled) return;
+          const elapsed = (performance.now() - startTime) / 1000;
+          const timeLeft = bytes > 0 && elapsed > 3 ? ' · ' + formatTimeLeft(elapsed * (totalBytes - bytes) / bytes) : '';
+          progressLabel.textContent = `${attempt > 0 ? 'Retrying' : 'Downloading'} ${fileName} (${i + 1}/${pending.length})${timeLeft}`;
+        };
+        showProgress(0);
+
+        try {
+          // Download file bytes
+          const data = await downloadFileBytes(file.path, showProgress);
+
+          // Write to local filesystem
+          const dirHandle = await getLocalDir(baseDir, parts);
+          const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(data);
+          await writable.close();
+          saved++;
+          doneBytes += file.size;
+        } catch (err) {
+          if (!connected) throw err;
+          log('Could not download ' + file.path + ': ' + err.message, attempt < TREE_DOWNLOAD_RETRIES ? 'warn' : 'error');
+          failed.push(file);
+        }
+      }
+
+      pending = failed;
+    }
+
+    if (treeDownloadCancelled) {
+      log(`Download of "${localName}" cancelled: ${saved} of ${files.length} files saved`, 'warn');
+    } else if (pending.length > 0 || unreadableDirs.length > 0) {
+      log(`"${localName}" is incomplete: ${saved} of ${files.length} files saved, ${pending.length} failed, ${unreadableDirs.length} folders not read`, 'error');
+    } else {
+      progressFill.style.width = '100%';
+      progressPercent.textContent = '100%';
+      progressLabel.textContent = `Downloaded ${files.length} files`;
+      log(`Folder "${localName}" downloaded to PC`, 'success');
+      await sleep(1500);
+    }
+  } catch (err) {
+    log('Folder download failed: ' + err.message, 'error');
+  } finally {
+    treeDownloadActive = false;
+    cancelBtn.style.display = 'none';
+    progressContainer.classList.remove('active');
+    progressFill.style.width = '0%';
+  }
+}
+
+// ── File upload ───────────────────────────────────────────────
+const UPLOAD_CHUNK_SIZE = 4096;
+const UPLOAD_MAX_UNACKED = 8;       // Blocks sent ahead of the ARK's OK|n answers
+const UPLOAD_ACK_TIMEOUT_MS = 20000; // Longer than the firmware's own 15 s upload timeout
+
+// The ARK answers OK|bytesWritten to each block and once more after ED
+async function uploadFileData(fullPath, file, progressCallback) {
+  await withSerial(async () => {
+    previewCache.clear();
+
+    const response = await exchange(CMD.UPLOAD + '|' + fullPath + '|' + file.size);
+    if (!response.startsWith(CMD.ACK)) throw new Error(response);
+
+    async function expectAck() {
+      const ack = await receiveLine(UPLOAD_ACK_TIMEOUT_MS);
+      if (!ack.startsWith(CMD.ACK)) throw new Error(ack);
+      return ack;
+    }
+
+    const buffer = await file.arrayBuffer();
+    const totalChunks = Math.ceil(buffer.byteLength / UPLOAD_CHUNK_SIZE);
+    let unacked = 0;
+
+    for (let c = 0; c < totalChunks; c++) {
+      const chunk = buffer.slice(c * UPLOAD_CHUNK_SIZE, (c + 1) * UPLOAD_CHUNK_SIZE);
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(chunk)));
+      await sendLine(CMD.DATA + '|' + base64);
+      if (progressCallback) progressCallback(c + 1, totalChunks);
+
+      if (++unacked >= UPLOAD_MAX_UNACKED) {
+        await expectAck();
+        unacked--;
+      }
+    }
+
+    await sendLine(CMD.END);
+    while (unacked > 0) {
+      await expectAck();
+      unacked--;
+    }
+
+    const written = parseInt((await expectAck()).split('|')[1]);
+    if (written !== file.size) {
+      throw new Error(`only ${written} of ${file.size} bytes written`);
+    }
+  });
+}
+
+// ── Folder upload (restore backup) ────────────────────────────
+// Shared by the "↑ Folder" button (File System Access API) and drag&drop
+// of folders (FileSystemEntry API). Takes a base remote path, a flat list
+// of relative subdirectory paths to create, and a flat list of
+// { file, relPath } entries to upload into basePath/relPath.
+async function uploadCollectedFiles(basePath, dirRelPaths, fileEntries, label) {
+  log(`Uploading folder: ${label}`);
+
+  const progressContainer = document.getElementById('progressContainer');
+  const progressFill = document.getElementById('progressFill');
+  const progressLabel = document.getElementById('progressLabel');
+  const progressPercent = document.getElementById('progressPercent');
+
+  progressContainer.classList.add('active');
+  progressLabel.textContent = 'Scanning local folder...';
+
+  try {
+    log(`Found ${fileEntries.length} files to upload`);
+
+    // Create base folder
+    await sendCommand(CMD.MKDIR + '|' + basePath);
+
+    // Create subdirectories first
+    for (const dir of dirRelPaths) {
+      await sendCommand(CMD.MKDIR + '|' + basePath + '/' + dir);
+    }
+
+    // Upload files
+    let failed = 0;
+    for (let i = 0; i < fileEntries.length; i++) {
+      const entry = fileEntries[i];
+      const fullPath = basePath + '/' + entry.relPath;
+      const fileName = entry.relPath.split('/').pop();
+
+      progressLabel.textContent = `Uploading ${fileName} (${i + 1}/${fileEntries.length})`;
+
+      try {
+        await uploadFileData(fullPath, entry.file);
+      } catch (err) {
+        if (!connected) throw err;
+        log('Upload failed: ' + fileName + ': ' + err.message, 'error');
+        failed++;
+      }
+
+      const overallPct = Math.round(((i + 1) / fileEntries.length) * 100);
+      progressFill.style.width = overallPct + '%';
+      progressPercent.textContent = overallPct + '%';
+      // file uploaded
+    }
+
+    progressFill.style.width = '100%';
+    progressPercent.textContent = '100%';
+    progressLabel.textContent = `Uploaded ${fileEntries.length - failed} files`;
+    if (failed > 0) {
+      log(`Folder "${label}": ${failed} of ${fileEntries.length} files failed`, 'error');
+    } else {
+      log(`Folder "${label}" restored to SD`, 'success');
+    }
+    await sleep(1500);
+  } catch (err) {
+    log('Folder upload failed: ' + err.message, 'error');
+  }
+
+  progressContainer.classList.remove('active');
+  progressFill.style.width = '0%';
+  refreshFiles();
+}
+
+async function uploadFolder() {
+  if (!connected) return;
+
+  if (!canUploadHere()) {
+    log('Protected directory: upload not allowed here', 'error');
+    return;
+  }
+
+  if (!('showDirectoryPicker' in window)) {
+    log('Your browser does not support folder uploads. Use Chrome or Edge.', 'error');
+    return;
+  }
+
+  let localDir;
+  try {
+    localDir = await window.showDirectoryPicker({ mode: 'read' });
+  } catch (e) {
+    return; // User cancelled
+  }
+
+  // Recursively collect all files/dirs from local directory (File System Access API)
+  async function collectFiles(dirHandle, prefix) {
+    const dirs = [];
+    const files = [];
+    for await (const [name, handle] of dirHandle) {
+      if (handle.kind === 'file') {
+        const file = await handle.getFile();
+        files.push({ file, relPath: prefix + name });
+      } else if (handle.kind === 'directory') {
+        dirs.push(prefix + name);
+        const sub = await collectFiles(handle, prefix + name + '/');
+        dirs.push(...sub.dirs);
+        files.push(...sub.files);
+      }
+    }
+    return { dirs, files };
+  }
+
+  const basePath = currentPath + (currentPath.endsWith('/') ? '' : '/') + localDir.name;
+  const { dirs, files } = await collectFiles(localDir, '');
+  await uploadCollectedFiles(basePath, dirs, files, localDir.name);
+}
+
+// ── Folder drag&drop (FileSystemEntry API) ─────────────────────
+// Unlike showDirectoryPicker(), dropped items never require a permission
+// prompt — but a dropped directory arrives as a bare, unreadable File
+// unless we walk it via webkitGetAsEntry()/FileSystemDirectoryEntry.
+function readEntryAsFile(entry) {
+  return new Promise((resolve, reject) => entry.file(resolve, reject));
+}
+
+function readDirEntries(reader) {
+  return new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+}
+
+async function collectDroppedDirectory(dirEntry, prefix = '') {
+  const dirs = [];
+  const files = [];
+  const reader = dirEntry.createReader();
+  // readEntries() may not return everything in one call — keep calling until empty.
+  let batch;
+  do {
+    batch = await readDirEntries(reader);
+    for (const entry of batch) {
+      const relPath = prefix + entry.name;
+      if (entry.isDirectory) {
+        dirs.push(relPath);
+        const sub = await collectDroppedDirectory(entry, relPath + '/');
+        dirs.push(...sub.dirs);
+        files.push(...sub.files);
+      } else {
+        const file = await readEntryAsFile(entry);
+        files.push({ file, relPath });
+      }
+    }
+  } while (batch.length > 0);
+  return { dirs, files };
+}
+
+async function uploadFiles(files) {
+  if (!connected || files.length === 0) return;
+
+  if (!canUploadHere()) {
+    log('Protected directory: upload not allowed here', 'error');
+    return;
+  }
+
+  const progressContainer = document.getElementById('progressContainer');
+  const progressFill = document.getElementById('progressFill');
+  const progressLabel = document.getElementById('progressLabel');
+  const progressPercent = document.getElementById('progressPercent');
+
+  progressContainer.classList.add('active');
+
+  // The user can keep browsing during the upload: the files still go where they were dropped
+  const targetDir = currentPath + (currentPath.endsWith('/') ? '' : '/');
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const fileName = file.name;
+    const fullPath = targetDir + fileName;
+
+    progressLabel.textContent = `Uploading ${fileName} (${i + 1}/${files.length})`;
+
+    try {
+      await uploadFileData(fullPath, file, (sent, total) => {
+        const pct = Math.round((sent / total) * 100);
+        progressFill.style.width = pct + '%';
+        progressPercent.textContent = pct + '%';
+      });
+      log('Uploaded: ' + fileName, 'success');
+    } catch (err) {
+      log('Upload failed: ' + fileName + ': ' + err.message, 'error');
+    }
+  }
+
+  progressFill.style.width = '100%';
+  progressPercent.textContent = '100%';
+  progressLabel.textContent = 'Upload complete';
+  await sleep(1000);
+  progressContainer.classList.remove('active');
+  progressFill.style.width = '0%';
+
+  refreshFiles();
+}
+
+async function createFolder() {
+  const name = prompt('Folder name:');
+  if (!name) return;
+  const sanitized = name.replace(/[^a-zA-Z0-9_\-]/g, '_');
+  const fullPath = currentPath + (currentPath.endsWith('/') ? '' : '/') + sanitized;
+
+  try {
+    await sendCommand(CMD.MKDIR + '|' + fullPath);
+    log('Created folder: ' + sanitized, 'success');
+    refreshFiles();
+  } catch (err) {
+    log('Failed to create folder: ' + err.message, 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  SAMPLE PREVIEW
+// ═══════════════════════════════════════════════
+// Only the start of the sample travels over USB and it plays on the computer.
+const PREVIEW_SECONDS = 2;
+const PREVIEW_FADE_SECONDS = 0.01; // Avoids a click where the sample gets cut
+const PREVIEW_CACHE_SIZE = 64;     // Samples, the oldest one is dropped
+const WAV_READ_BYTES = 4096;
+const WAV_MAX_CHUNKS = 64;
+
+let audioContext = null;
+let previewSource = null;
+let previewPath = null;     // Sample being loaded or played
+let previewRequest = 0;     // Only the last click gets to play
+const previewCache = new Map();
+
+function canPreview() {
+  return firmwareFeatures.includes(CMD.PARTIAL);
+}
+
+function stopPreview() {
+  previewRequest++;
+  previewPath = null;
+  if (previewSource) {
+    const source = previewSource;
+    previewSource = null;
+    source.onended = null;
+    try { source.stop(); } catch (e) {}
+  }
+  updatePreviewIcons();
+}
+
+async function togglePreview(name) {
+  const fullPath = pathInCurrentDir(name);
+  const wasThisSample = previewPath === fullPath;
+  stopPreview();
+  if (wasThisSample) return;
+
+  const request = previewRequest;
+  previewPath = fullPath;
+  updatePreviewIcons();
+
+  try {
+    // Browsers only let audio start from a click, this has to happen before any wait
+    if (!audioContext) audioContext = new AudioContext();
+    audioContext.resume();
+
+    const buffer = await loadPreview(fullPath, request);
+    if (request === previewRequest) playPreview(buffer);
+  } catch (err) {
+    if (request === previewRequest) {
+      stopPreview();
+      log('Preview failed: ' + name + ': ' + err.message, 'error');
+    }
+  }
+}
+
+function playPreview(buffer) {
+  const source = audioContext.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audioContext.destination);
+  source.onended = () => stopPreview();
+  source.start();
+  previewSource = source;
+  updatePreviewIcons();
+}
+
+async function loadPreview(fullPath, request) {
+  if (previewCache.has(fullPath)) return previewCache.get(fullPath);
+
+  return withSerial(async () => {
+    // Clicked on something else while waiting for the port, don't bother
+    if (request !== previewRequest) return null;
+
+    const wav = await readWavHeader(fullPath);
+    const wantedBytes = Math.min(
+      Math.round(wav.sampleRate * PREVIEW_SECONDS) * wav.blockAlign,
+      wav.dataSize - (wav.dataSize % wav.blockAlign)
+    );
+    if (wantedBytes === 0) throw new Error('no audio data');
+
+    // The first read usually brings the header and the start of the audio together
+    const firstPart = wav.firstBytes.subarray(0, wantedBytes);
+    const pcm = new Uint8Array(wantedBytes);
+    pcm.set(firstPart);
+    if (firstPart.length < wantedBytes) {
+      const rest = await readFileRange(fullPath, wav.dataOffset + firstPart.length, wantedBytes - firstPart.length);
+      if (rest.data.length !== wantedBytes - firstPart.length) throw new Error('incomplete data');
+      pcm.set(rest.data, firstPart.length);
+    }
+
+    const buffer = pcmToAudioBuffer(pcm, wav, wantedBytes < wav.dataSize);
+
+    if (previewCache.size >= PREVIEW_CACHE_SIZE) {
+      previewCache.delete(previewCache.keys().next().value);
+    }
+    previewCache.set(fullPath, buffer);
+    return buffer;
+  });
+}
+
+// The three functions below only run inside withSerial()
+async function readFileRange(fullPath, start, length) {
+  const { data, fileSize } = await receiveFileData(`${CMD.PARTIAL}|${fullPath}|${start}|${length}`);
+  return { data, fileSize, start };
+}
+
+// Walks the WAV chunks: exports from DAWs often carry bext, JUNK, smpl... before the
+// audio, so it can't be assumed to start at byte 44. Files are not read past what's needed.
+async function readWavHeader(fullPath) {
+  const invalid = () => new Error('not a valid WAV file');
+
+  let block = await readFileRange(fullPath, 0, WAV_READ_BYTES);
+  const fileSize = block.fileSize;
+
+  // Bytes in the current block from a file position, re-reading if they aren't there
+  async function viewAt(pos, needed) {
+    if (pos < block.start || pos + needed > block.start + block.data.length) {
+      block = await readFileRange(fullPath, pos, WAV_READ_BYTES);
+      if (block.data.length < needed) throw invalid();
+    }
+    return new DataView(block.data.buffer, block.data.byteOffset + (pos - block.start));
+  }
+
+  const fourCC = (view, at) => String.fromCharCode(
+    view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3)
+  );
+
+  const riff = await viewAt(0, 12);
+  if (fourCC(riff, 0) !== 'RIFF' || fourCC(riff, 8) !== 'WAVE') throw invalid();
+
+  let format = null;
+  let pos = 12;
+
+  for (let i = 0; i < WAV_MAX_CHUNKS && pos + 8 <= fileSize; i++) {
+    const chunk = await viewAt(pos, 8);
+    const id = fourCC(chunk, 0);
+    const size = chunk.getUint32(4, true);
+
+    if (id === 'fmt ') {
+      format = readWavFormat(await viewAt(pos + 8, Math.min(Math.max(size, 16), 26)));
+    } else if (id === 'data') {
+      if (!format) throw invalid();
+      const dataOffset = pos + 8;
+      // Some exporters leave a wrong size here, the real file size has the last word
+      const dataSize = Math.min(size, fileSize - dataOffset);
+      const inBlock = block.data.subarray(Math.max(0, dataOffset - block.start));
+      return { ...format, dataOffset, dataSize, firstBytes: inBlock };
+    }
+
+    pos += 8 + size + (size & 1); // Chunks are padded to an even size
+  }
+
+  throw invalid();
+}
+
+function readWavFormat(view) {
+  const WAV_PCM = 1, WAV_FLOAT = 3, WAV_EXTENSIBLE = 0xFFFE;
+
+  let tag = view.getUint16(0, true);
+  if (tag === WAV_EXTENSIBLE) tag = view.getUint16(24, true);
+  if (tag !== WAV_PCM && tag !== WAV_FLOAT) throw new Error('compressed WAV format');
+
+  const channels = view.getUint16(2, true);
+  const sampleRate = view.getUint32(4, true);
+  const blockAlign = view.getUint16(12, true);
+  if (channels === 0 || sampleRate === 0 || blockAlign === 0 || blockAlign % channels !== 0) {
+    throw new Error('not a valid WAV file');
+  }
+
+  const sampleBytes = blockAlign / channels;
+  const supported = tag === WAV_FLOAT ? [4, 8] : [1, 2, 3, 4];
+  if (!supported.includes(sampleBytes)) throw new Error(`unsupported ${sampleBytes * 8} bit format`);
+
+  return { isFloat: tag === WAV_FLOAT, channels, sampleRate, blockAlign, sampleBytes };
+}
+
+function pcmSampleReader(view, wav) {
+  if (wav.isFloat) {
+    return wav.sampleBytes === 4
+      ? (at) => view.getFloat32(at, true)
+      : (at) => view.getFloat64(at, true);
+  }
+  switch (wav.sampleBytes) {
+    case 1: return (at) => (view.getUint8(at) - 128) / 128;
+    case 2: return (at) => view.getInt16(at, true) / 32768;
+    case 3: return (at) => ((view.getInt8(at + 2) << 16) | (view.getUint8(at + 1) << 8) | view.getUint8(at)) / 8388608;
+    default: return (at) => view.getInt32(at, true) / 2147483648;
+  }
+}
+
+function pcmToAudioBuffer(pcm, wav, wasCut) {
+  const frames = pcm.length / wav.blockAlign;
+  const buffer = audioContext.createBuffer(wav.channels, frames, wav.sampleRate);
+  const readSample = pcmSampleReader(new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength), wav);
+  const fadeFrames = wasCut ? Math.min(frames, Math.round(wav.sampleRate * PREVIEW_FADE_SECONDS)) : 0;
+
+  for (let ch = 0; ch < wav.channels; ch++) {
+    const samples = buffer.getChannelData(ch);
+    for (let f = 0; f < frames; f++) {
+      samples[f] = readSample(f * wav.blockAlign + ch * wav.sampleBytes);
+    }
+    for (let f = 0; f < fadeFrames; f++) {
+      samples[frames - 1 - f] *= f / fadeFrames;
+    }
+  }
+  return buffer;
+}
+
+function updatePreviewIcons() {
+  document.querySelectorAll('.file-preview').forEach((btn) => {
+    const active = previewPath === pathInCurrentDir(rowName(btn));
+    btn.textContent = !active ? '🔊' : previewSource ? '⏹' : '⏳';
+    btn.classList.toggle('active', active);
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  UI RENDERING
+// ═══════════════════════════════════════════════
+function pathInCurrentDir(name) {
+  return currentPath + (currentPath.endsWith('/') ? '' : '/') + name;
+}
+
+// File names are read back from the row, never written into the onclick code:
+// FAT allows ' and & in a name, and they would break the handler
+function rowName(element) {
+  return element.closest('.file-row').dataset.name;
+}
+
+function openDir(name) {
+  navigateTo(pathInCurrentDir(name));
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]);
+}
+
+function renderFileIcon(file) {
+  if (file.type === 'dir') return '<span class="file-icon">📁</span>';
+
+  const icon = getFileIcon(file.name);
+  if (!file.name.toLowerCase().endsWith('.wav')) return `<span class="file-icon">${icon}</span>`;
+
+  if (!canPreview()) {
+    return `<span class="file-icon" title="Update the ARK firmware to preview samples">${icon}</span>`;
+  }
+  return `<button class="file-icon file-preview" title="Play ${PREVIEW_SECONDS} second preview" onclick="event.stopPropagation(); togglePreview(rowName(this))">${icon}</button>`;
+}
+
+function renderFileList(files) {
+  const container = document.getElementById('fileList');
+
+  if (files.length === 0 && currentPath === '/') {
+    showEmpty('SD Card is empty', 'Drag & drop WAV files to upload');
+    return;
+  }
+
+  let html = '';
+
+  // Back button if not root
+  if (currentPath !== '/') {
+    html += `
+      <div class="file-row" ondblclick="navigateUp()">
+        <span class="file-icon">↩</span>
+        <span class="file-name" style="color: var(--text-dim)">..</span>
+        <span></span><span></span><span></span>
+      </div>`;
+  }
+
+  // Sort: directories first, then files
+  const sorted = [...files].sort((a, b) => {
+    if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  for (const file of sorted) {
+    const isDir = file.type === 'dir';
+    const size = isDir ? '—' : formatSize(file.size);
+    const dblclick = isDir ? 'openDir(rowName(this))' : '';
+    const downloadBtn = isDir
+      ? `<button class="file-action-btn" onclick="event.stopPropagation(); downloadFolder(rowName(this))" title="Download folder">↓</button>`
+      : `<button class="file-action-btn" onclick="event.stopPropagation(); downloadFile(rowName(this))" title="Download">↓</button>`;
+    const protected_ = isProtected(currentPath, file.name);
+    const deleteBtn = protected_
+      ? `<button class="file-action-btn" style="opacity:0.3;cursor:not-allowed" title="Protected">🔒</button>`
+      : `<button class="file-action-btn delete" onclick="event.stopPropagation(); deleteFile(rowName(this))" title="Delete">✕</button>`;
+
+    html += `
+      <div class="file-row" data-name="${escapeHtml(file.name)}" ondblclick="${dblclick}">
+        ${renderFileIcon(file)}
+        <span class="file-name">${escapeHtml(file.name)}</span>
+        <span class="file-size">${size}</span>
+        <span class="file-date">${file.modified || ''}</span>
+        <span class="file-actions">
+          ${downloadBtn}
+          ${deleteBtn}
+        </span>
+      </div>`;
+  }
+
+  container.innerHTML = html;
+  updatePreviewIcons();
+}
+
+function showEmpty(text, hint) {
+  document.getElementById('fileList').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-state-icon">⊘</div>
+      <div class="empty-state-text">${text}</div>
+      <div class="empty-state-hint">${hint || ''}</div>
+    </div>`;
+}
+
+function updateBreadcrumb() {
+  const bc = document.getElementById('breadcrumb');
+  const parts = currentPath.split('/').filter(Boolean);
+  let html = `<span class="breadcrumb-item${parts.length === 0 ? ' active' : ''}" onclick="navigateTo('/')" data-path="/">/sd</span>`;
+
+  let path = '/';
+  for (let i = 0; i < parts.length; i++) {
+    path += parts[i] + '/';
+    const isLast = i === parts.length - 1;
+    html += `<span class="breadcrumb-sep">/</span>`;
+    html += `<span class="breadcrumb-item${isLast ? ' active' : ''}" data-path="${escapeHtml(path)}" onclick="navigateTo(this.dataset.path)">${escapeHtml(parts[i])}</span>`;
+  }
+
+  bc.innerHTML = html;
+}
+
+function getFileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  if (ext === 'wav') return '🔊';
+  if (ext === 'bin') return '⚙️';
+  if (ext === 'txt') return '📄';
+  return '📄';
+}
+
+function formatSize(bytes) {
+  if (!bytes && bytes !== 0) return '—';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+// ═══════════════════════════════════════════════
+//  DRAG & DROP
+// ═══════════════════════════════════════════════
+let dragCounter = 0;
+
+document.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  if (!connected) return;
+  dragCounter++;
+  document.getElementById('dropzone').classList.add('active');
+});
+
+document.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    document.getElementById('dropzone').classList.remove('active');
+  }
+});
+
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+});
+
+document.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  document.getElementById('dropzone').classList.remove('active');
+
+  if (!connected) return;
+
+  if (!canUploadHere()) {
+    log('Protected directory: upload not allowed here', 'error');
+    return;
+  }
+
+  const items = e.dataTransfer.items;
+  const plainFiles = [];
+  const dirEntries = [];
+
+  if (items && items.length > 0 && items[0].webkitGetAsEntry) {
+    for (const item of items) {
+      const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+      if (entry && entry.isDirectory) {
+        dirEntries.push(entry);
+      } else {
+        const file = item.getAsFile();
+        if (file) plainFiles.push(file);
+      }
+    }
+  } else {
+    // Fallback for browsers without webkitGetAsEntry (folders can't be detected there)
+    plainFiles.push(...Array.from(e.dataTransfer.files));
+  }
+
+  // Sequential: uploadFiles/uploadCollectedFiles share the single serial
+  // connection, so concurrent uploads would interleave and corrupt the protocol.
+  if (plainFiles.length > 0) {
+    await uploadFiles(plainFiles);
+  }
+
+  for (const dirEntry of dirEntries) {
+    const { dirs, files } = await collectDroppedDirectory(dirEntry);
+    const basePath = currentPath + (currentPath.endsWith('/') ? '' : '/') + dirEntry.name;
+    await uploadCollectedFiles(basePath, dirs, files, dirEntry.name);
+  }
+});
+
+// ═══════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════
+function triggerUpload() {
+  document.getElementById('fileInput').click();
+}
+
+function handleFileSelect(event) {
+  const files = Array.from(event.target.files);
+  if (files.length > 0) uploadFiles(files);
+  event.target.value = '';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function log(msg, type = '') {
+  const panel = document.getElementById('logPanel');
+  const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  panel.innerHTML += `<div class="log-entry"><span class="log-time">${time}</span><span class="log-msg ${type}">${escapeHtml(msg)}</span></div>`;
+  panel.scrollTop = panel.scrollHeight;
+}
+
+function showDialog(title, text, callback) {
+  document.getElementById('dialogTitle').textContent = title;
+  document.getElementById('dialogText').textContent = text;
+  document.getElementById('dialogOverlay').classList.add('active');
+  dialogCallback = callback;
+}
+
+function closeDialog() {
+  document.getElementById('dialogOverlay').classList.remove('active');
+  dialogCallback = null;
+}
+
+function dialogConfirm() {
+  if (dialogCallback) dialogCallback();
+  closeDialog();
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+log('Ready');
+</script>
+
+</body>
+</html>

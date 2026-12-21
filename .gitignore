@@ -1,0 +1,95 @@
+﻿# PlatformIO
+.pio
+.pioenvs
+.piolibdeps
+.clang_complete
+.gcc-flags.json
+.ccls
+.ccls-cache
+
+# VSCode
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+.vscode/extensions.json
+.vscode/settings.json
+
+# Build files
+build/
+*.o
+*.a
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Dependencies
+.d
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Debug files
+*.dSYM/
+*.su
+
+# Specific to Teensy & Arduino
+*.lst
+*/.DS_Store
+.DS_Store
+
+# Specific to Daisy
+build/
+**/build/
+dsy_build/
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+
+# Logs y archivos temporales
+*.log
+log/
+logs/
+tmp/
+temp/
+
+# Carpetas especÃ­ficas del proyecto
+off/
+hex/
+# borrar/
+
+# Windows reserved names (cannot be deleted)
+nul
+
+# Python cache (metadevice scripts)
+__pycache__/
+
+# Local preview config (Claude) and local copy of the Ark Plugin Kit artifact
+.claude/launch.json
+docs/ark-plugin-kit.html
+
+# ejemplos y gui de la librerÃ­a de audio, no se compilan
+lib/Audio/examples/
+lib/Audio/gui/
+
+# web montada por scripts/build_web.py
+web_dist/
+web/home/firmware/
+web/wavetables/library/
+
+# lista personal del autor: solo en local
+src/todo.h
+
+# marca de public_export.py en la carpeta de la copia pública
+.ark-public

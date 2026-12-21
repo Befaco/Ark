@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARK · Wavetable Converter</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Same palette and components as the File Manager (index.html) */
+  :root {
+    --bg: #0a0a0b;
+    --surface: #131316;
+    --surface-2: #1a1a1f;
+    --surface-3: #222228;
+    --border: #2a2a32;
+    --border-hover: #3a3a44;
+    --text: #e8e8ec;
+    --text-dim: #8888a0;
+    --text-muted: #55556a;
+    --accent: #00d4aa;
+    --accent-dim: #00d4aa33;
+    --danger: #ff4466;
+    --danger-dim: #ff446633;
+    --warn: #ffaa33;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .logo { display: flex; align-items: center; gap: 12px; }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--bg);
+  }
+
+  .logo-text { font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: 0.5px; }
+  .logo-text span { color: var(--text-dim); font-weight: 400; }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .btn:hover { border-color: var(--border-hover); background: var(--surface-3); }
+  .btn-accent { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .btn-accent:hover { opacity: 0.9; background: var(--accent); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { background: var(--danger-dim); border-color: var(--danger); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+
+  .status { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); transition: background 0.3s ease; }
+  .status-dot.connected { background: var(--accent); box-shadow: 0 0 8px var(--accent-dim); }
+  .status-dot.waiting { background: var(--warn); animation: pulse 1s ease infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .progress-bar-container { display: none; padding: 12px 24px; border-top: 1px solid var(--border); background: var(--surface); }
+  .progress-bar-container.active { display: block; }
+  .progress-info { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+  .progress-track { height: 4px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 2px; transition: width 0.2s ease; }
+
+  .dialog-overlay { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; }
+  .dialog-overlay.active { display: flex; }
+  .dialog { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; max-width: 480px; width: 90%; }
+  .dialog-title { font-family: var(--mono); font-weight: 600; font-size: 14px; margin-bottom: 12px; }
+  .dialog-text { font-size: 13px; color: var(--text-dim); margin-bottom: 12px; line-height: 1.5; }
+  .dialog-list { list-style: none; max-height: 180px; overflow-y: auto; margin-bottom: 20px; font-family: var(--mono); font-size: 12px; line-height: 1.7; color: var(--text); overflow-wrap: anywhere; }
+  .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .toolbar-group { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+
+  .field { display: flex; flex-direction: column; gap: 4px; }
+
+  .field label, .file-list-header {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  select, input[type=number] {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  select:hover, input[type=number]:hover { border-color: var(--border-hover); }
+  select:focus-visible, input:focus-visible, .btn:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+  input[type=number] { width: 72px; }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+  .file-list-header, .file-row {
+    display: grid;
+    grid-template-columns: 58px minmax(120px, 1fr) 150px minmax(120px, 1.3fr) 110px 28px;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .file-list-header { padding: 6px 24px; border-bottom: 1px solid var(--border); }
+
+  .file-list-container { padding: 8px; max-height: 38vh; overflow-y: auto; }
+  .file-list-container::-webkit-scrollbar { width: 6px; }
+  .file-list-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .file-row { padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: background 0.1s ease; }
+  .file-row:hover { background: var(--surface-2); }
+  .file-row.selected { background: var(--accent-dim); }
+  .file-row input[type=number] { width: 58px; padding: 4px 6px; }
+  .file-row select { width: 100%; padding: 4px 6px; }
+
+  .file-name { font-family: var(--mono); font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-info { font-family: var(--mono); font-size: 11px; color: var(--text-dim); line-height: 1.5; min-width: 0; }
+  .file-info .warn, .log-msg.warn { color: var(--warn); }
+  .file-info .error, .log-msg.error { color: var(--danger); }
+  .file-out { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+
+  .file-action-btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: var(--surface-3);
+    color: var(--text-dim);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+
+  .file-action-btn:hover { color: var(--danger); background: var(--danger-dim); }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 56px 16px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .empty-state-icon { font-size: 48px; opacity: 0.3; }
+  .empty-state-text { font-family: var(--mono); font-size: 14px; }
+  .empty-state-hint { font-size: 13px; }
+
+  .preview {
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 12px 24px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .preview.active { display: grid; }
+
+  .preview-head {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .preview-head input[type=range] { flex: 1 1 160px; min-width: 120px; accent-color: var(--accent); }
+  #waveLabel { min-width: 15ch; }
+  .scan { display: flex; align-items: center; gap: 8px; }
+  .scan input[type=range] { flex: 0 0 90px; min-width: 0; }
+  .scan select { padding: 3px 6px; }
+  #scanRateLabel { min-width: 7ch; }
+  #scanBtn[aria-pressed=true] { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+
+  .ark-tables { padding: 10px 24px; border-bottom: 1px solid var(--border); }
+  .ark-tables-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .ark-tables-head .panel-title { margin: 0; }
+  .ark-chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 96px; overflow-y: auto; }
+  .ark-chip { font-family: var(--mono); font-size: 11px; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+  .ark-chip b { color: var(--text); font-weight: 500; margin-right: 4px; }
+  .ark-chip.taken { border-color: var(--warn); }
+
+  .panel { min-width: 0; }
+  .panel-title { font-family: var(--mono); font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .legend { color: var(--text-dim); text-transform: none; letter-spacing: 0; }
+  .legend b { color: var(--accent); font-weight: 500; }
+
+  canvas { display: block; width: 100%; height: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+
+  .log-panel {
+    margin-top: auto;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    max-height: 110px;
+    overflow-y: auto;
+    padding: 8px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.8;
+  }
+
+  .log-msg.success { color: var(--accent); }
+
+  .dropzone {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 212, 170, 0.05);
+    border: 2px dashed var(--accent);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    pointer-events: none;
+  }
+
+  .dropzone.active { display: flex; }
+  .dropzone-text { font-family: var(--mono); font-size: 18px; font-weight: 600; color: var(--accent); }
+  .dropzone-sub { font-family: var(--mono); font-size: 13px; color: var(--text-dim); }
+
+  @media (max-width: 800px) {
+    header, .toolbar, .progress-bar-container { padding-left: 16px; padding-right: 16px; }
+    .file-list-header { display: none; }
+    .file-row { grid-template-columns: 58px 1fr 28px; }
+    .file-row .file-format, .file-row .file-info, .file-row .file-out { grid-column: 1 / -1; order: 1; }
+    .preview { grid-template-columns: 1fr; padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">A</div>
+    <div class="logo-text"><a href="../" title="ARK main page" style="color:inherit;text-decoration:none">ARK</a> <span>· Wavetable Converter</span></div>
+  </div>
+  <div class="header-actions">
+    <div class="status" id="arkStatus">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Disconnected</span>
+    </div>
+    <button class="btn" id="connectBtn" title="Enable File Manager on your ARK, then click Connect">⏻ Connect</button>
+    <button class="btn btn-accent" id="saveBtn" disabled>↓ Download</button>
+    <button class="btn btn-accent" id="sendBtn" hidden disabled>→ Send to ARK</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <div class="field">
+      <label for="formatAll">Format</label>
+      <select id="formatAll"></select>
+    </div>
+    <div class="field" id="customField" hidden>
+      <label for="customLen">Samples per wave</label>
+      <input type="number" id="customLen" min="2" max="65536" value="2048">
+    </div>
+    <div class="field">
+      <label for="maxWaves">Max waves</label>
+      <input type="number" id="maxWaves" min="1" max="64" value="64">
+    </div>
+    <div class="field">
+      <label for="harmonics" title="Fewer harmonics give less aliasing on high notes, and a darker sound">Harmonics</label>
+      <select id="harmonics">
+        <option value="127" selected>127 (all)</option>
+        <option value="96">96</option>
+        <option value="64">64</option>
+        <option value="48">48</option>
+        <option value="32">32</option>
+        <option value="16">16</option>
+      </select>
+    </div>
+  </div>
+  <div class="toolbar-group">
+    <button class="btn btn-sm" id="addFilesBtn">+ Files</button>
+    <button class="btn btn-sm" id="addFolderBtn">+ Folder</button>
+    <button class="btn btn-sm" id="libraryBtn" title="The ARK's own wavetables, ready to send">+ ARK library</button>
+    <button class="btn btn-sm" id="clearBtn" disabled>Clear</button>
+  </div>
+</div>
+
+<div class="ark-tables" id="arkTables" hidden>
+  <div class="ark-tables-head">
+    <span class="panel-title" id="arkTablesTitle">On the ARK</span>
+    <button class="btn btn-sm" id="afterArkBtn" title="Give the tables in the list the slots after the last one on the ARK">Number after these</button>
+  </div>
+  <div class="ark-chips" id="arkChips"></div>
+</div>
+
+<div class="main">
+  <div class="file-list-header">
+    <span>Slot</span>
+    <span>Name</span>
+    <span>Format</span>
+    <span>Detected</span>
+    <span>Output</span>
+    <span></span>
+  </div>
+
+  <div class="file-list-container" id="fileList"></div>
+
+  <div class="preview" id="preview">
+    <div class="preview-head">
+      <button class="btn btn-sm" id="playBtn" title="Play or stop (Space)">▶ Play</button>
+      <span id="waveLabel">Wave 1 / 1</span>
+      <input type="range" id="wavePos" min="0" max="0" step="0.01" value="0" aria-label="Wave position">
+      <span class="scan">
+        <button class="btn btn-sm" id="scanBtn" aria-pressed="false" title="Sweep the position through the table, like an LFO">⟳ Scan</button>
+        <select id="scanShape" aria-label="Scan shape">
+          <option value="tri">Triangle</option>
+          <option value="up">Ramp up</option>
+          <option value="down">Ramp down</option>
+        </select>
+        <input type="range" id="scanRate" min="0" max="1" step="0.01" value="0.4" aria-label="Scan rate">
+        <span id="scanRateLabel"></span>
+      </span>
+      <span id="removedLabel"></span>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Waveform <span class="legend">· <b>output</b> · original in grey</span></div>
+      <canvas id="waveCanvas"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Harmonics of the original <span class="legend">· <b>kept</b> · removed in red</span></div>
+      <canvas id="specCanvas"></canvas>
+    </div>
+  </div>
+
+  <div class="progress-bar-container" id="progressContainer">
+    <div class="progress-info">
+      <span id="progressLabel">Sending...</span>
+      <span id="progressPercent">0%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <div class="log-panel" id="logPanel"></div>
+</div>
+
+<div class="dialog-overlay" id="dialogOverlay">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <div class="dialog-title" id="dialogTitle">Slots already in use</div>
+    <div class="dialog-text">These slots already have a file on the SD. Replacing deletes it.</div>
+    <ul class="dialog-list" id="dialogList"></ul>
+    <div class="dialog-actions">
+      <button class="btn btn-sm" id="dialogCancelBtn">Cancel</button>
+      <button class="btn btn-sm" id="dialogFreeBtn">Use free slots</button>
+      <button class="btn btn-sm btn-danger" id="dialogReplaceBtn">Replace</button>
+    </div>
+  </div>
+</div>
+
+<div class="dropzone" id="dropzone">
+  <div class="dropzone-text">Drop wavetables here</div>
+  <div class="dropzone-sub">WAV files or folders. Nothing leaves this computer</div>
+</div>
+
+<input type="file" id="fileInput" multiple accept=".wav,.WAV" hidden>
+<input type="file" id="folderInput" webkitdirectory hidden>
+
+<script>
+// ═══════════════════════════════════════════════
+//  CONVERSION (what the ARK needs: see src/wavetables.h)
+// ═══════════════════════════════════════════════
+const WAVE_SIZE = 256;
+const MAX_WAVES = 64;
+const MAX_HARMONIC = WAVE_SIZE / 2 - 1;      // 127: Nyquist of a 256 sample wave is left out
+const MAX_SRC_WAVE = 65536;                  // longer than this is not a wave, it is a sample
+const SAFE_NAME_LEN = 40;
+
+// value = samples per wave (0 = whole file is one wave)
+const FORMATS = [
+  { id: 'auto',    label: 'Auto detect' },
+  { id: 'serum',   label: 'Serum / Vital (2048)', len: 2048 },
+  { id: 'waveedit',label: 'WaveEdit (256)', len: 256 },
+  { id: 'akwf',    label: 'AKWF (600)', len: 600 },
+  { id: 'single',  label: 'Single cycle', len: 0 },
+  { id: 'custom',  label: 'Custom length' },
+];
+
+// Lengths tried by Auto detect when the file does not say
+const COMMON_LENGTHS = [256, 512, 600, 1024, 2048, 4096];
+
+function fourcc(view, pos) {
+  return String.fromCharCode(view.getUint8(pos), view.getUint8(pos + 1), view.getUint8(pos + 2), view.getUint8(pos + 3));
+}
+
+// Reads a WAV into float samples of the first channel. Throws with a readable message.
+function parseWav(buffer) {
+  const view = new DataView(buffer);
+  if (buffer.byteLength < 12 || fourcc(view, 0) !== 'RIFF' || fourcc(view, 8) !== 'WAVE') throw new Error('Not a WAV file');
+
+  let format = 0, channels = 0, bits = 0, sampleRate = 0, dataPos = -1, dataBytes = 0, chunkLen = 0, chunkName = '';
+  let pos = 12;
+  while (pos + 8 <= buffer.byteLength) {
+    const id = fourcc(view, pos);
+    const size = view.getUint32(pos + 4, true);
+    const body = pos + 8;
+    const avail = Math.min(size, buffer.byteLength - body);
+    if (id === 'fmt ' && avail >= 16) {
+      format = view.getUint16(body, true);
+      channels = view.getUint16(body + 2, true);
+      sampleRate = view.getUint32(body + 4, true);
+      bits = view.getUint16(body + 14, true);
+      if (format === 0xFFFE && avail >= 26) format = view.getUint16(body + 24, true);
+    } else if (id === 'clm ') {
+      // Serum and Vital: "<!>2048 ..."
+      const text = new TextDecoder('latin1').decode(new Uint8Array(buffer, body, Math.min(avail, 16)));
+      const m = text.match(/^<!>(\d+)/);
+      if (m) { chunkLen = parseInt(m[1], 10); chunkName = 'clm'; }
+    } else if ((id === 'srge' || id === 'srgo') && avail >= 8) {
+      // Surge: version, table size
+      chunkLen = view.getInt32(body + 4, true);
+      chunkName = id;
+    } else if (id === 'data') {
+      dataPos = body;
+      dataBytes = avail;
+    }
+    pos = body + size + (size & 1);
+  }
+
+  if (dataPos < 0) throw new Error('No audio data in the file');
+  if (!channels || !bits) throw new Error('No format information in the file');
+  const isPcm = format === 1 && [8, 16, 24, 32].includes(bits);
+  const isFloat = format === 3 && (bits === 32 || bits === 64);
+  if (!isPcm && !isFloat) throw new Error(`Unsupported WAV format (type ${format}, ${bits} bits)`);
+
+  const bytes = bits / 8;
+  const stride = bytes * channels;
+  const total = Math.floor(dataBytes / stride);
+  if (!total) throw new Error('The file has no samples');
+
+  const samples = new Float64Array(total);
+  for (let i = 0; i < total; i++) {
+    const p = dataPos + i * stride;
+    let v;
+    if (isFloat) v = bits === 32 ? view.getFloat32(p, true) : view.getFloat64(p, true);
+    else if (bits === 8) v = (view.getUint8(p) - 128) / 128;
+    else if (bits === 16) v = view.getInt16(p, true) / 32768;
+    else if (bits === 24) v = ((view.getInt8(p + 2) << 16) | (view.getUint8(p + 1) << 8) | view.getUint8(p)) / 8388608;
+    else v = view.getInt32(p, true) / 2147483648;
+    samples[i] = Number.isFinite(v) ? v : 0;
+  }
+
+  return { samples, format, channels, bits, sampleRate, chunkLen, chunkName };
+}
+
+// How much the DC jumps between neighbouring cycles if the file is cut every `len` samples,
+// relative to the level. Real cycles have a steady DC (usually none, a pulse has some); pieces
+// of a longer cycle do not. A single cycle has no neighbours, so it scores 0.
+function dcJumpScore(samples, len) {
+  const waves = Math.floor(samples.length / len);
+  const dcOf = w => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += samples[w * len + i];
+    return sum / len;
+  };
+  const step = Math.max(1, Math.floor((waves - 1) / 32));   // no need to look at every wave of a long file
+  let jump = 0, pairs = 0;
+  for (let w = 0; w + 1 < waves; w += step) {
+    jump += Math.abs(dcOf(w + 1) - dcOf(w));
+    pairs++;
+  }
+  if (!pairs) return 0;
+  let power = 0;
+  const used = Math.min(samples.length, waves * len);
+  for (let i = 0; i < used; i++) power += samples[i] * samples[i];
+  const rms = Math.sqrt(power / used);
+  return rms > 1e-9 ? (jump / pairs) / rms : 0;
+}
+
+// Samples per wave from the file itself: { len, source, ambiguous }
+function detectWaveLength(wav) {
+  const total = wav.samples.length;
+  if (wav.chunkLen >= 2 && wav.chunkLen <= total) {
+    return { len: wav.chunkLen, source: `${wav.chunkName} chunk`, ambiguous: false };
+  }
+  // The whole file counts as a candidate only if it could be one cycle
+  const candidates = COMMON_LENGTHS.filter(len => total % len === 0);
+  if (total <= 4096 && !candidates.includes(total)) candidates.push(total);
+  if (!candidates.length) return { len: 0, source: 'unknown', ambiguous: true };
+  if (candidates.length === 1) {
+    return { len: candidates[0], source: candidates[0] === total ? 'single cycle' : 'file size', ambiguous: false };
+  }
+  // Several fit: the shortest whose DC is about as steady as the best one.
+  // A shorter candidate that nearly passed is a doubt.
+  candidates.sort((a, b) => a - b);
+  const scored = candidates.map(len => ({ len, score: dcJumpScore(wav.samples, len) }));
+  const best = Math.min(...scored.map(s => s.score));
+  if (best > 0.1) {
+    // No length gives a steady DC, so the content does not help: same sizes the ARK assumes
+    const len = total / 256 <= MAX_WAVES ? 256 : total % 2048 === 0 ? 2048 : candidates[0];
+    return { len, source: 'file size', ambiguous: true };
+  }
+  const pick = scored.find(s => s.score <= best + 0.05);
+  return {
+    len: pick.len,
+    source: pick.len === total ? 'single cycle, by content' : 'by content',
+    ambiguous: scored.some(s => (s.len < pick.len && s.score <= pick.score + 0.2)
+                             || (s.len > pick.len && pick.score > 0.005 && s.score < pick.score / 2)),
+  };
+}
+
+// Samples per wave for a file and a format choice
+function resolveWaveLength(wav, formatId, customLen) {
+  const total = wav.samples.length;
+  if (formatId === 'auto') return detectWaveLength(wav);
+  if (formatId === 'single') return { len: total, source: 'chosen', ambiguous: false };
+  if (formatId === 'custom') return { len: customLen, source: 'chosen', ambiguous: false };
+  const f = FORMATS.find(x => x.id === formatId);
+  return { len: f.len, source: 'chosen', ambiguous: false };
+}
+
+// Source waves to use: first and last are always kept, so the morph keeps its full range
+function pickWaves(srcWaves, count) {
+  if (srcWaves <= count) return Array.from({ length: srcWaves }, (_, i) => i);
+  if (count === 1) return [0];
+  return Array.from({ length: count }, (_, i) => Math.round(i * (srcWaves - 1) / (count - 1)));
+}
+
+const twiddleCache = new Map();
+function twiddles(n) {
+  let t = twiddleCache.get(n);
+  if (!t) {
+    const c = new Float64Array(n), s = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      c[i] = Math.cos(2 * Math.PI * i / n);
+      s[i] = Math.sin(2 * Math.PI * i / n);
+    }
+    t = { c, s };
+    twiddleCache.set(n, t);
+  }
+  return t;
+}
+
+// Harmonics 1..count of one cycle. Direct DFT: works for any length (600 too), and with only
+// 127 harmonics it is fast enough.
+function harmonicsOf(samples, start, len, count) {
+  const { c, s } = twiddles(len);
+  const re = new Float64Array(count + 1), im = new Float64Array(count + 1);
+  for (let h = 1; h <= count; h++) {
+    let a = 0, b = 0, idx = 0;
+    for (let i = 0; i < len; i++) {
+      const v = samples[start + i];
+      a += v * c[idx];
+      b += v * s[idx];
+      idx += h;
+      if (idx >= len) idx -= len;
+    }
+    re[h] = a * 2 / len;
+    im[h] = b * 2 / len;
+  }
+  return { re, im };
+}
+
+// Band limited cycle of `size` samples from its harmonics. DC is left out on purpose.
+function synthesise(re, im, count, size) {
+  const { c, s } = twiddles(size);
+  const out = new Float64Array(size);
+  for (let h = 1; h <= count; h++) {
+    const a = re[h], b = im[h];
+    if (a === 0 && b === 0) continue;
+    let idx = 0;
+    for (let i = 0; i < size; i++) {
+      out[i] += a * c[idx] + b * s[idx];
+      idx += h;
+      if (idx >= size) idx -= size;
+    }
+  }
+  return out;
+}
+
+// Whole conversion. Result: Int16Array of waves * 256 samples, same gain for the whole table.
+function convertTable(samples, waveLen, options) {
+  const srcWaves = Math.floor(samples.length / waveLen);
+  const picks = pickWaves(srcWaves, options.maxWaves);
+  const limit = Math.min(options.harmonics, MAX_HARMONIC, Math.floor((waveLen - 1) / 2));
+
+  const floats = [];
+  let peak = 0;
+  let keptPower = 0, sourcePower = 0;
+  for (const w of picks) {
+    const start = w * waveLen;
+    const { re, im } = harmonicsOf(samples, start, waveLen, limit);
+    const wave = synthesise(re, im, limit, WAVE_SIZE);
+    for (let i = 0; i < WAVE_SIZE; i++) {
+      const a = Math.abs(wave[i]);
+      if (a > peak) peak = a;
+    }
+    // what was thrown away, by Parseval
+    let dc = 0, src = 0;
+    for (let i = 0; i < waveLen; i++) { dc += samples[start + i]; src += samples[start + i] ** 2; }
+    dc /= waveLen;
+    sourcePower += src / waveLen - dc * dc;
+    for (let h = 1; h <= limit; h++) keptPower += (re[h] ** 2 + im[h] ** 2) / 2;
+    floats.push(wave);
+  }
+
+  const data = new Int16Array(picks.length * WAVE_SIZE);
+  const gain = peak > 1e-9 ? 32767 / peak : 0;
+  floats.forEach((wave, w) => {
+    for (let i = 0; i < WAVE_SIZE; i++) data[w * WAVE_SIZE + i] = Math.round(wave[i] * gain);
+  });
+
+  const removed = Math.max(0, sourcePower - keptPower);
+  return {
+    data,
+    waves: picks.length,
+    picks,
+    srcWaves,
+    silent: peak <= 1e-9,
+    removedDb: sourcePower > 1e-12 && removed > sourcePower * 1e-9 ? 10 * Math.log10(removed / sourcePower) : null,
+  };
+}
+
+// The "clm " chunk goes before "data": the ARK stops reading chunks when it reaches the data
+function buildWav(data) {
+  const clm = new TextEncoder().encode('<!>256 00000000 ARK wavetable');
+  const clmPad = clm.length & 1;
+  const dataBytes = data.length * 2;
+  const size = 12 + 24 + 8 + clm.length + clmPad + 8 + dataBytes;
+  const buffer = new ArrayBuffer(size);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const tag = (pos, text) => { for (let i = 0; i < 4; i++) view.setUint8(pos + i, text.charCodeAt(i)); };
+
+  tag(0, 'RIFF');
+  view.setUint32(4, size - 8, true);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);             // PCM
+  view.setUint16(22, 1, true);             // mono
+  view.setUint32(24, 44100, true);         // nominal: a wavetable has no real sample rate
+  view.setUint32(28, 88200, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  tag(36, 'clm ');
+  view.setUint32(40, clm.length, true);
+  bytes.set(clm, 44);
+  const dataHeader = 44 + clm.length + clmPad;
+  tag(dataHeader, 'data');
+  view.setUint32(dataHeader + 4, dataBytes, true);
+  for (let i = 0; i < data.length; i++) view.setInt16(dataHeader + 8 + i * 2, data[i], true);
+  return buffer;
+}
+
+// Name without number and extension. The ARK cuts the name at the first dot.
+function cleanName(fileName) {
+  let name = fileName.replace(/\.[^.]*$/, '').replace(/^\d{3}(?!\d)[ _-]*/, '');
+  name = name.replace(/[^A-Za-z0-9 _-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return name.slice(0, SAFE_NAME_LEN).trim() || 'Wavetable';
+}
+
+// "007 Bells.wav" keeps its slot; otherwise null
+function slotFromName(fileName) {
+  const m = fileName.match(/^(\d{3})(?!\d)/);
+  const slot = m ? parseInt(m[1], 10) : -1;
+  return slot >= 0 && slot < 256 ? slot : null;
+}
+
+function outputName(item) {
+  return `${String(item.slot).padStart(3, '0')} ${item.name}.wav`;
+}
+
+// ═══════════════════════════════════════════════
+//  ZIP (stored, no compression): unzipped on the card it fills /WAVETABLES
+// ═══════════════════════════════════════════════
+const crcTable = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZip(entries) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const nameBytes = enc.encode(name);
+    const content = new Uint8Array(data);
+    const crc = crc32(content);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);      // UTF-8 names
+    local.setUint32(14, crc, true);
+    local.setUint32(18, content.length, true);
+    local.setUint32(22, content.length, true);
+    local.setUint16(26, nameBytes.length, true);
+    parts.push(new Uint8Array(local.buffer), nameBytes, content);
+
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true);
+    cen.setUint16(4, 20, true);
+    cen.setUint16(6, 20, true);
+    cen.setUint16(8, 0x0800, true);
+    cen.setUint32(16, crc, true);
+    cen.setUint32(20, content.length, true);
+    cen.setUint32(24, content.length, true);
+    cen.setUint16(28, nameBytes.length, true);
+    cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), nameBytes);
+    offset += 30 + nameBytes.length + content.length;
+  }
+  const centralSize = central.reduce((sum, p) => sum + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, entries.length, true);
+  end.setUint16(10, entries.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+
+// ═══════════════════════════════════════════════
+//  PAGE
+// ═══════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const items = [];
+let selected = null;
+let spectrumKey = '';   // what the spectrum canvas shows (renderPreview)
+let nextId = 1;
+const arkFiles = new Map();   // slot -> names of its files in /WAVETABLES on the ARK
+
+function log(msg, type = '') {
+  const line = document.createElement('div');
+  line.className = `log-msg ${type}`;
+  line.textContent = msg;
+  $('logPanel').appendChild(line);
+  $('logPanel').scrollTop = $('logPanel').scrollHeight;
+}
+
+// Up to count free slots: after the last table on the ARK (from 0 without one), then the gaps from 0
+function freeSlots(count, used) {
+  const from = arkFiles.size ? Math.max(...arkFiles.keys()) + 1 : 0;
+  const free = [];
+  for (let n = 0; n < 256 && free.length < count; n++) {
+    const s = (from + n) % 256;
+    if (!used.has(s)) free.push(s);
+  }
+  return free;
+}
+
+function freeSlot() {
+  const free = freeSlots(1, new Set([...items.map(i => i.slot), ...arkFiles.keys()]));
+  return free.length ? free[0] : 255;
+}
+
+// What is in /WAVETABLES on the ARK, while connected. In orange, the slots a table of the list replaces
+function renderArkTables() {
+  $('arkTables').hidden = !connected;
+  if (!connected) return;
+  const slots = [...arkFiles.keys()].sort((a, b) => a - b);
+  $('arkTablesTitle').textContent = slots.length
+    ? `On the ARK · ${slots.length} ${slots.length === 1 ? 'table' : 'tables'} in ${ARK_FOLDER}`
+    : `On the ARK · ${ARK_FOLDER} is empty`;
+  const listed = new Set(items.map(i => i.slot));
+  const box = $('arkChips');
+  box.textContent = '';
+  for (const s of slots) {
+    for (const name of arkFiles.get(s)) {
+      const chip = document.createElement('span');
+      chip.className = 'ark-chip' + (listed.has(s) ? ' taken' : '');
+      chip.title = listed.has(s) ? `${name}: a table of the list goes to this slot and replaces it` : name;
+      const num = document.createElement('b');
+      num.textContent = String(s).padStart(3, '0');
+      chip.append(num, name.replace(/^\d{3}[ _-]*/, '').replace(/\.wav$/i, ''));
+      box.appendChild(chip);
+    }
+  }
+  $('afterArkBtn').hidden = !slots.length;
+  $('afterArkBtn').disabled = !items.length || sending;
+}
+
+function options() {
+  return {
+    maxWaves: Math.min(MAX_WAVES, Math.max(1, parseInt($('maxWaves').value, 10) || MAX_WAVES)),
+    harmonics: parseInt($('harmonics').value, 10),
+  };
+}
+
+function customLength() {
+  return Math.max(2, parseInt($('customLen').value, 10) || 2048);
+}
+
+// Recalculates one file. An error stays in the row and the file is left out of the download.
+function process(item) {
+  item.error = '';
+  item.notes = [];
+  item.result = null;
+  if (item.parseError) { item.error = item.parseError; return; }
+
+  const wav = item.wav;
+  const found = resolveWaveLength(wav, item.format, customLength());
+  item.waveLen = found.len;
+  item.found = found;
+
+  if (found.source === 'unknown') {
+    item.error = `Unknown wave length (${wav.samples.length} samples): this may be a long sample. Choose the format`;
+    return;
+  }
+  if (found.len > MAX_SRC_WAVE) {
+    item.error = `A wave of ${found.len} samples is too long: choose the format`;
+    return;
+  }
+  if (found.len < 2 || found.len > wav.samples.length) {
+    item.error = `${wav.samples.length} samples do not fit a wave of ${found.len}`;
+    return;
+  }
+  if (wav.samples.length % found.len !== 0) {
+    item.notes.push(`${wav.samples.length % found.len} samples left over at the end`);
+  }
+  if (found.ambiguous) item.notes.push('Could be another length: check the waveform');
+
+  item.result = convertTable(wav.samples, found.len, options());
+  if (item.result.silent) item.notes.push('The file is silent');
+  if (item.result.srcWaves > item.result.waves) item.notes.push(`${item.result.srcWaves} waves reduced to ${item.result.waves}`);
+}
+
+function slotConflict(item) {
+  return items.some(o => o !== item && o.slot === item.slot);
+}
+
+function usable() {
+  return items.filter(i => i.result && !i.result.silent);
+}
+
+function describeSource(item) {
+  const wav = item.wav;
+  const type = wav.format === 3 ? `${wav.bits} bit float` : `${wav.bits} bit`;
+  const channels = wav.channels > 1 ? `, ${wav.channels} channels (first used)` : '';
+  return `${type}${channels}`;
+}
+
+function renderList() {
+  const list = $('fileList');
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state">
+        <div class="empty-state-icon">∿</div>
+        <div class="empty-state-text">No wavetables yet</div>
+        <div class="empty-state-hint">Drop WAV files or folders here, or use + Files</div>
+      </div>`;
+  } else {
+    list.textContent = '';
+    for (const item of items) list.appendChild(renderRow(item));
+  }
+  const n = usable().length;
+  $('saveBtn').disabled = !n;
+  $('saveBtn').textContent = n > 1 ? `↓ Download ${n} (zip)` : '↓ Download';
+  $('clearBtn').disabled = !items.length;
+  updateConnectionUI();
+}
+
+function renderRow(item) {
+  const row = document.createElement('div');
+  row.className = 'file-row' + (item === selected ? ' selected' : '');
+  row.addEventListener('click', () => select(item));
+  const stop = el => { el.addEventListener('click', e => e.stopPropagation()); return el; };
+
+  const slot = stop(document.createElement('input'));
+  slot.type = 'number';
+  slot.min = 0;
+  slot.max = 255;
+  slot.value = item.slot;
+  slot.setAttribute('aria-label', `Slot of ${item.name}`);
+  slot.addEventListener('change', () => {
+    item.slot = Math.min(255, Math.max(0, parseInt(slot.value, 10) || 0));
+    renderList();
+  });
+  row.appendChild(slot);
+
+  const name = document.createElement('div');
+  name.className = 'file-name';
+  name.textContent = item.fileName;
+  name.title = item.fileName;
+  row.appendChild(name);
+
+  const format = stop(document.createElement('select'));
+  format.className = 'file-format';
+  format.setAttribute('aria-label', `Format of ${item.name}`);
+  for (const f of FORMATS) {
+    const o = document.createElement('option');
+    o.value = f.id;
+    o.textContent = f.label;
+    format.appendChild(o);
+  }
+  format.value = item.format;
+  format.disabled = !!item.parseError;
+  format.addEventListener('change', () => {
+    item.format = format.value;
+    $('customField').hidden = !$('formatAll').value.includes('custom') && !items.some(i => i.format === 'custom');
+    process(item);
+    renderList();
+    if (item === selected) renderPreview();
+  });
+  row.appendChild(format);
+
+  const info = document.createElement('div');
+  info.className = 'file-info';
+  if (item.error) {
+    const e = document.createElement('div');
+    e.className = 'error';
+    e.textContent = item.error;
+    info.appendChild(e);
+  } else {
+    const line = document.createElement('div');
+    line.textContent = `${item.result.srcWaves} × ${item.waveLen} · ${item.found.source} · ${describeSource(item)}`;
+    info.appendChild(line);
+  }
+  const notes = [...item.notes];
+  if (slotConflict(item)) notes.push('Slot used by another file');
+  if (arkFiles.has(item.slot)) notes.push(`On the ARK: ${arkFiles.get(item.slot).join(', ')}`);
+  for (const note of notes) {
+    const w = document.createElement('div');
+    w.className = 'warn';
+    w.textContent = note;
+    info.appendChild(w);
+  }
+  row.appendChild(info);
+
+  const out = document.createElement('div');
+  out.className = 'file-out';
+  out.textContent = item.result ? `${item.result.waves} × ${WAVE_SIZE}` : '—';
+  row.appendChild(out);
+
+  const remove = stop(document.createElement('button'));
+  remove.className = 'file-action-btn';
+  remove.textContent = '✕';
+  remove.title = 'Remove';
+  remove.setAttribute('aria-label', `Remove ${item.name}`);
+  remove.addEventListener('click', () => removeItem(item));
+  row.appendChild(remove);
+  return row;
+}
+
+function removeItem(item) {
+  items.splice(items.indexOf(item), 1);
+  if (selected === item) select(items[0] || null);
+  renderList();
+}
+
+// Playback goes on with the new table, so you can listen to one after another
+function select(item) {
+  selected = item;
+  if (!scanning) $('wavePos').value = 0;
+  renderList();
+  renderPreview();
+}
+
+function reprocessAll() {
+  items.forEach(process);
+  renderList();
+  renderPreview();
+}
+
+async function addFiles(fileList) {
+  const wavs = [...fileList].filter(f => /\.wav$/i.test(f.name));
+  const skipped = fileList.length - wavs.length;
+  if (skipped) log(`${skipped} files skipped: not WAV`, 'warn');
+  for (const file of wavs) {
+    const fromName = slotFromName(file.name);
+    const item = {
+      id: nextId++,
+      fileName: file.name,
+      name: cleanName(file.name),
+      slot: fromName !== null && !items.some(i => i.slot === fromName) ? fromName : freeSlot(),
+      format: $('formatAll').value,
+    };
+    try {
+      item.wav = parseWav(await file.arrayBuffer());
+    } catch (err) {
+      item.parseError = err.message;
+      log(`${file.name}: ${err.message}`, 'error');
+    }
+    process(item);
+    items.push(item);
+  }
+  if (wavs.length && (!selected || !items.includes(selected))) selected = items.find(i => i.result) || items[0];
+  renderList();
+  renderPreview();
+}
+
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function saveAll() {
+  const ready = usable();
+  if (new Set(ready.map(i => i.slot)).size !== ready.length) {
+    log('Two files share a slot: change one before downloading', 'error');
+    return;
+  }
+  if (ready.length === 1) {
+    download(new Blob([buildWav(ready[0].result.data)], { type: 'audio/wav' }), outputName(ready[0]));
+  } else {
+    const entries = ready.map(i => ({ name: `WAVETABLES/${outputName(i)}`, data: buildWav(i.result.data) }));
+    download(buildZip(entries), 'ARK wavetables.zip');
+  }
+  log(`Saved ${ready.length} ${ready.length === 1 ? 'table' : 'tables'}. Copy to /WAVETABLES on the SD card`, 'success');
+}
+
+// ── Preview ──
+function setupCanvas(canvas) {
+  const ratio = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * ratio;
+  canvas.height = h * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function plot(ctx, w, h, values, scale, color) {
+  ctx.beginPath();
+  for (let i = 0; i < values.length; i++) {
+    const x = i / (values.length - 1) * w;
+    const y = h / 2 - values[i] * scale * (h / 2 - 6);
+    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function renderPreview() {
+  const item = selected;
+  const active = !!(item && item.result);
+  $('preview').classList.toggle('active', active);
+  if (!active) { syncPlayer(); return; }
+
+  const res = item.result;
+  const pos = $('wavePos');
+  pos.max = res.waves - 1;
+  if (+pos.value > res.waves - 1) pos.value = res.waves - 1;
+  // between two waves (x is how far towards the next one) the output is their crossfade, as it sounds
+  const p = +pos.value;
+  const w = Math.floor(p), w1 = Math.min(w + 1, res.waves - 1), x = p - w;
+  const srcIndex = res.picks[x < 0.5 ? w : w1];   // the original in grey: the nearest wave
+  $('waveLabel').textContent = `Wave ${x ? (p + 1).toFixed(2) : w + 1} / ${res.waves}`;
+  $('removedLabel').textContent = res.removedDb === null ? 'Nothing removed'
+    : `Removed energy: ${res.removedDb.toFixed(1)} dB`;
+
+  // Waveform: both at their own full scale to compare the shape
+  const { ctx, w: W, h: H } = setupCanvas($('waveCanvas'));
+  ctx.strokeStyle = cssVar('--border');
+  ctx.beginPath();
+  ctx.moveTo(0, H / 2);
+  ctx.lineTo(W, H / 2);
+  ctx.stroke();
+
+  const start = srcIndex * item.waveLen;
+  const src = item.wav.samples.subarray(start, start + item.waveLen);
+  let mean = 0;
+  for (const v of src) mean += v / src.length;
+  const srcCentred = Float64Array.from(src, v => v - mean);
+  let srcPeak = 1e-9;
+  for (const v of srcCentred) srcPeak = Math.max(srcPeak, Math.abs(v));
+  plot(ctx, W, H, srcCentred, 1 / srcPeak, cssVar('--text-muted'));
+
+  const a = res.data.subarray(w * WAVE_SIZE, (w + 1) * WAVE_SIZE);
+  const b = res.data.subarray(w1 * WAVE_SIZE, (w1 + 1) * WAVE_SIZE);
+  const out = x ? Float32Array.from(a, (v, i) => v + (b[i] - v) * x) : a;
+  plot(ctx, W, H, out, 1 / 32767, cssVar('--accent'));
+
+  // the spectrum is the slow part: only when its wave, the harmonics or the size change (not while scanning)
+  const key = `${item.id} ${item.waveLen} ${srcIndex} ${options().harmonics} ${$('specCanvas').clientWidth}`;
+  if (key !== spectrumKey) {
+    spectrumKey = key;
+    renderSpectrum(src, item.waveLen);
+  }
+  syncPlayer();
+}
+
+// Harmonics of the original on a dB scale, up to 256 or what the wave has
+function renderSpectrum(src, len) {
+  const { ctx, w, h } = setupCanvas($('specCanvas'));
+  const shown = Math.min(256, Math.floor((len - 1) / 2));
+  if (shown < 1) return;
+  const { re, im } = harmonicsOf(src, 0, len, shown);
+  const mags = new Float64Array(shown + 1);
+  let top = 1e-12;
+  for (let n = 1; n <= shown; n++) {
+    mags[n] = Math.hypot(re[n], im[n]);
+    if (mags[n] > top) top = mags[n];
+  }
+  const limit = options().harmonics;
+  const range = 80;   // dB shown
+  const barW = w / shown;
+  const kept = cssVar('--accent'), cut = cssVar('--danger');
+  for (let n = 1; n <= shown; n++) {
+    if (mags[n] <= 0) continue;
+    const db = 20 * Math.log10(mags[n] / top);
+    const bar = Math.max(0, (db + range) / range) * (h - 8);
+    if (bar <= 0) continue;
+    ctx.fillStyle = n <= limit ? kept : cut;
+    ctx.fillRect((n - 1) * barW, h - bar, Math.max(1, barW - (barW > 3 ? 1 : 0)), bar);
+  }
+}
+
+// ── Listening: the selected table at A2. Between two waves it crossfades, like the ARK
+//    (AudioSynthWavetableMorph), and Scan sweeps the position like an LFO ──
+// The sound itself: shared by the AudioWorklet and, where there is none (a page that is not a secure
+// context), a ScriptProcessor. render() fills a block and says when to report the position (~30 times a second)
+const PLAYER_CORE = `
+class WavetableCore {
+  constructor(sampleRate) {
+    this.sampleRate = sampleRate;
+    this.table = null;
+    this.waves = 0;
+    this.phase = 0;
+    this.inc = 110 * 256 / sampleRate;   // A2
+    this.target = 0;                     // position asked for, in waves (0 .. waves - 1)
+    this.pos = 0;                        // position that sounds: follows target in about 10 ms
+    this.rate = 0;                       // scan in Hz, 0 = off
+    this.shape = 'tri';
+    this.lfo = 0;
+    this.sinceReport = 0;
+  }
+  message(m) {
+    if (m.table) { this.table = m.table; this.waves = m.waves; }
+    if (m.pos !== undefined) this.target = m.pos;
+    if (m.rate !== undefined) this.rate = m.rate;
+    if (m.shape !== undefined) this.shape = m.shape;
+    if (m.lfo !== undefined) this.lfo = m.lfo;
+  }
+  render(out) {
+    const t = this.table;
+    if (!t) { out.fill(0); return false; }
+    const last = this.waves - 1;
+    const lfoInc = this.rate / this.sampleRate;
+    for (let i = 0; i < out.length; i++) {
+      if (lfoInc > 0) {
+        this.lfo += lfoInc;
+        if (this.lfo >= 1) this.lfo -= 1;
+        const l = this.lfo;
+        this.target = (this.shape === 'up' ? l : this.shape === 'down' ? 1 - l : 1 - Math.abs(2 * l - 1)) * last;
+      }
+      this.pos += (this.target - this.pos) * 0.002;
+      const p = Math.min(Math.max(this.pos, 0), last);
+      const w0 = Math.floor(p), w1 = Math.min(w0 + 1, last), x = p - w0;
+      const i0 = this.phase | 0, i1 = (i0 + 1) & 255, f = this.phase - i0;
+      const o0 = w0 * 256, o1 = w1 * 256;
+      const a = t[o0 + i0] + (t[o0 + i1] - t[o0 + i0]) * f;
+      const b = t[o1 + i0] + (t[o1 + i1] - t[o1 + i0]) * f;
+      out[i] = (a + (b - a) * x) * 0.3;
+      this.phase += this.inc;
+      if (this.phase >= 256) this.phase -= 256;
+    }
+    if (lfoInc <= 0) return false;
+    this.sinceReport += out.length;
+    if (this.sinceReport < this.sampleRate / 30) return false;
+    this.sinceReport = 0;
+    return true;
+  }
+}
+`;
+
+const PLAYER_WORKLET = PLAYER_CORE + `
+class WavetablePlayer extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.core = new WavetableCore(sampleRate);
+    this.port.onmessage = e => this.core.message(e.data);
+  }
+  process(inputs, outputs) {
+    if (this.core.render(outputs[0][0])) this.port.postMessage(this.core.pos);
+    return true;
+  }
+}
+registerProcessor('wavetable-player', WavetablePlayer);
+`;
+
+let audio = null, player = null, playerReady = null, playerData = null, playing = false, scanning = false;
+
+// player: { post(message) } over either of the two
+async function createPlayer() {
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+  let node = null;
+  if (audio.audioWorklet) {
+    const url = URL.createObjectURL(new Blob([PLAYER_WORKLET], { type: 'text/javascript' }));
+    try {
+      await audio.audioWorklet.addModule(url);
+      node = new AudioWorkletNode(audio, 'wavetable-player', { outputChannelCount: [1] });
+      node.port.onmessage = e => showScanPosition(e.data);
+      player = { post: m => node.port.postMessage(m) };
+    } catch (err) {
+      // a page opened from disk may not load the module: the ScriptProcessor below sounds the same
+      console.warn('AudioWorklet not available, using ScriptProcessor:', err);
+      node = null;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  if (!node) {
+    const core = new (new Function(PLAYER_CORE + 'return WavetableCore;')())(audio.sampleRate);
+    node = audio.createScriptProcessor(1024, 1, 1);
+    node.onaudioprocess = e => { if (core.render(e.outputBuffer.getChannelData(0))) showScanPosition(core.pos); };
+    player = { post: m => core.message(m) };
+  }
+  node.connect(audio.destination);
+  sendScan(true);
+}
+
+// The selected table, and the position of the slider when not scanning, into the player
+function syncPlayer() {
+  if (!player) return;
+  const res = selected && selected.result;
+  if (!res) { if (playing) stopPlay(); return; }
+  if (res.data !== playerData) {
+    playerData = res.data;
+    player.post({ table: Float32Array.from(res.data, v => v / 32767), waves: res.waves });
+  }
+  if (!scanning) player.post({ pos: Math.min(+$('wavePos').value, res.waves - 1) });
+}
+
+function stopPlay() {
+  playing = false;
+  if (audio) audio.suspend();
+  $('playBtn').textContent = '▶ Play';
+}
+
+async function startPlay() {
+  if (!selected || !selected.result) return;
+  playing = true;
+  $('playBtn').textContent = '■ Stop';
+  try {
+    if (!playerReady) playerReady = createPlayer();
+    await playerReady;
+    if (!playing) return;   // stopped while the player was loading
+    syncPlayer();
+    await audio.resume();
+  } catch (err) {
+    playerReady = null;
+    log('Cannot play: ' + err.message, 'error');
+    stopPlay();
+  }
+}
+
+// Scan: one sweep every 20 s to one every 1 s
+function scanRate() {
+  return 0.05 * 20 ** +$('scanRate').value;
+}
+
+function showScanRate() {
+  const hz = scanRate();
+  $('scanRateLabel').textContent = `${(1 / hz).toFixed(1)} s`;
+}
+
+// fromHere: the sweep starts where the slider is, instead of jumping
+function sendScan(fromHere) {
+  if (!player) return;
+  const msg = { rate: scanning ? scanRate() : 0, shape: $('scanShape').value };
+  if (fromHere) {
+    const res = selected && selected.result;
+    const last = res ? res.waves - 1 : 0;
+    const p = last > 0 ? Math.min(+$('wavePos').value / last, 1) : 0;
+    msg.lfo = msg.shape === 'up' ? p : msg.shape === 'down' ? 1 - p : p / 2;
+  }
+  player.post(msg);
+}
+
+function setScan(on) {
+  scanning = on;
+  $('scanBtn').setAttribute('aria-pressed', on);
+  sendScan(true);
+  if (on && !playing) startPlay();
+  if (!on) syncPlayer();
+}
+
+function showScanPosition(pos) {
+  if (!scanning || !selected || !selected.result) return;
+  $('wavePos').value = pos;
+  renderPreview();
+}
+
+// ═══════════════════════════════════════════════
+//  SEND TO THE ARK
+//  Same USB protocol and timings as the File Manager (index.html, src/fileManagerMode.h)
+// ═══════════════════════════════════════════════
+const ARK_FOLDER = '/WAVETABLES';
+const UPLOAD_CHUNK_SIZE = 4096;
+const UPLOAD_MAX_UNACKED = 8;         // blocks sent ahead of the ARK's OK|n answers
+const UPLOAD_ACK_TIMEOUT_MS = 20000;  // longer than the firmware's own 15 s upload timeout
+const HANDSHAKE_TIMEOUT_MS = 15000;
+
+let port = null, reader = null, writer = null, readableClosed = null, writableClosed = null;
+let connected = false, waitingForHandshake = false, handshakeTimer = null, sending = false;
+let responseBuffer = '', lineQueue = [], lineWaiter = null, serialQueue = Promise.resolve();
+
+function updateConnectionUI() {
+  const supported = 'serial' in navigator;
+  const busy = connected || waitingForHandshake;
+  $('arkStatus').hidden = !supported;
+  $('connectBtn').hidden = !supported;
+  $('statusDot').className = 'status-dot' + (connected ? ' connected' : waitingForHandshake ? ' waiting' : '');
+  $('statusText').textContent = connected ? 'Connected' : waitingForHandshake ? 'Waiting for ARK...' : 'Disconnected';
+  $('connectBtn').textContent = connected ? '⏻ Disconnect' : waitingForHandshake ? '⏻ Cancel' : '⏻ Connect';
+  $('connectBtn').className = busy ? 'btn btn-danger' : 'btn';
+  $('connectBtn').disabled = sending;
+
+  const n = usable().length;
+  $('sendBtn').hidden = !connected;
+  $('sendBtn').disabled = !n || sending;
+  $('sendBtn').textContent = n > 1 ? `→ Send ${n} to ARK` : '→ Send to ARK';
+  // with the ARK connected, sending is the main action
+  $('saveBtn').className = connected ? 'btn' : 'btn btn-accent';
+  renderArkTables();
+}
+
+function withSerial(task) {
+  const run = serialQueue.then(() => {
+    lineQueue = [];   // anything left over belongs to a command that already finished
+    return task();
+  });
+  serialQueue = run.catch(() => {});
+  return run;
+}
+
+function deliverLine(line) {
+  if (lineWaiter) {
+    const waiter = lineWaiter;
+    lineWaiter = null;
+    clearTimeout(waiter.timer);
+    waiter.resolve(line);
+  } else {
+    lineQueue.push(line);
+  }
+}
+
+function receiveLine(timeoutMs) {
+  if (lineQueue.length) return Promise.resolve(lineQueue.shift());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      lineWaiter = null;
+      reject(new Error('Timeout'));
+    }, timeoutMs);
+    lineWaiter = { resolve, reject, timer };
+  });
+}
+
+async function sendLine(text) {
+  if (!writer) throw new Error('Not connected');
+  await writer.write(text + '\n');
+}
+
+async function exchange(cmd, timeoutMs = 5000) {
+  await sendLine(cmd);
+  return receiveLine(timeoutMs);
+}
+
+async function cleanupPort() {
+  const r = reader, w = writer, p = port, rc = readableClosed, wc = writableClosed;
+  reader = writer = port = readableClosed = writableClosed = null;
+  rememberArkLink(false);
+  stopAsked = false;
+  connected = waitingForHandshake = false;
+  responseBuffer = '';
+  arkFiles.clear();
+  if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; }
+  serialQueue = Promise.resolve();
+  lineQueue = [];
+  if (lineWaiter) {
+    const waiter = lineWaiter;
+    lineWaiter = null;
+    clearTimeout(waiter.timer);
+    waiter.reject(new Error('Disconnected'));
+  }
+  try { if (r) await r.cancel(); } catch (e) {}
+  try { if (rc) await rc.catch(() => {}); } catch (e) {}
+  try { if (w) await w.close(); } catch (e) {}
+  try { if (wc) await wc.catch(() => {}); } catch (e) {}
+  try { if (p) await p.close(); } catch (e) {}
+  renderList();
+}
+
+async function connectArk(knownPort = null) {
+  try {
+    port = knownPort || await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200, bufferSize: 65536 });   // the default of 255 bytes is small for 4 KB blocks
+
+    const decoder = new TextDecoderStream();
+    const encoder = new TextEncoderStream();
+    readableClosed = port.readable.pipeTo(decoder.writable);
+    writableClosed = encoder.readable.pipeTo(port.writable);
+    reader = decoder.readable.getReader();
+    writer = encoder.writable.getWriter();
+
+    await writer.write('HELLO\n');   // restarts the handshake if the ARK is in its command loop
+    waitingForHandshake = true;
+    updateConnectionUI();
+    log('Connecting...', 'warn');
+    readLoop();
+    if (knownPort) keepSayingHello();
+
+    handshakeTimer = setTimeout(async () => {
+      if (!waitingForHandshake) return;
+      log('ARK did not respond. Close the File Manager page if it is open. With an older firmware, open Computer Link on the ARK first (Samples & Files).', 'error');
+      await cleanupPort();
+    }, knownPort ? 25000 : HANDSHAKE_TIMEOUT_MS);
+  } catch (err) {
+    // closing the browser's port chooser is not a failure
+    if (err.name !== 'NotFoundError') log('Connection failed: ' + err.message + '. Is the File Manager page open?', 'error');
+    await cleanupPort();
+  }
+}
+
+async function disconnectArk() {
+  if (connected && writer) {
+    try {
+      await writer.write('EX\n');
+      await new Promise(resolve => setTimeout(resolve, 300));
+    } catch (e) {}
+  }
+  await cleanupPort();
+  log('Disconnected', 'warn');
+}
+
+async function onHandshake() {
+  waitingForHandshake = false;
+  if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; }
+  await writer.write('OK\n');
+  connected = true;
+  log('ARK connected', 'success');
+  try {
+    await refreshArk();
+  } catch (err) {
+    log('Could not read ' + ARK_FOLDER + ': ' + err.message, 'error');
+  }
+  renderList();
+}
+
+async function readLoop() {
+  try {
+    while (reader) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      responseBuffer += value;
+      let idx;
+      while ((idx = responseBuffer.indexOf('\n')) >= 0) {
+        const line = responseBuffer.slice(0, idx).trim();
+        responseBuffer = responseBuffer.slice(idx + 1);
+        if (line === 'ARK_FM_READY') {
+          if (waitingForHandshake) onHandshake();
+          continue;
+        }
+        if (line === 'ARK_FM_PLAYING') { await onArkPlaying(); continue; }
+        if (line === 'BYE') {
+          log('ARK left File Manager mode', 'warn');
+          await cleanupPort();
+          return;
+        }
+        deliverLine(line);
+      }
+    }
+  } catch (err) {
+    if (connected || waitingForHandshake) {
+      log('Connection lost', 'error');
+      await cleanupPort();
+    }
+  }
+}
+
+// Same check as slotOfFile() in src/wavetables.h: this is what counts as a table on the ARK
+function arkSlotOfFile(name) {
+  if (name.length < 7 || !/^\d{3}/.test(name) || !/\.wav$/i.test(name)) return -1;
+  const slot = parseInt(name.slice(0, 3), 10);
+  return slot < 256 ? slot : -1;
+}
+
+// Reads the folder of the ARK, creating it if it is not there
+async function refreshArk() {
+  const files = await withSerial(async () => {
+    const reply = await exchange('LS|' + ARK_FOLDER);
+    if (reply.startsWith('ER')) {
+      const made = await exchange('MK|' + ARK_FOLDER);
+      if (!made.startsWith('OK')) throw new Error(made);
+      return [];
+    }
+    return JSON.parse(reply);
+  });
+  arkFiles.clear();
+  for (const f of files) {
+    const slot = f.type === 'file' ? arkSlotOfFile(f.name) : -1;
+    if (slot < 0) continue;
+    if (!arkFiles.has(slot)) arkFiles.set(slot, []);
+    arkFiles.get(slot).push(f.name);
+  }
+}
+
+// The ARK answers OK|bytesWritten to each block and once more after ED
+async function uploadBytes(path, bytes) {
+  await withSerial(async () => {
+    const started = await exchange(`UP|${path}|${bytes.length}`);
+    if (!started.startsWith('OK')) throw new Error(started);
+
+    const expectAck = async () => {
+      const ack = await receiveLine(UPLOAD_ACK_TIMEOUT_MS);
+      if (!ack.startsWith('OK')) throw new Error(ack);
+      return ack;
+    };
+
+    let unacked = 0;
+    for (let pos = 0; pos < bytes.length; pos += UPLOAD_CHUNK_SIZE) {
+      const chunk = bytes.subarray(pos, pos + UPLOAD_CHUNK_SIZE);
+      await sendLine('DA|' + btoa(String.fromCharCode(...chunk)));
+      if (++unacked >= UPLOAD_MAX_UNACKED) {
+        await expectAck();
+        unacked--;
+      }
+    }
+    await sendLine('ED');
+    while (unacked > 0) {
+      await expectAck();
+      unacked--;
+    }
+    const written = parseInt((await expectAck()).split('|')[1], 10);
+    if (written !== bytes.length) throw new Error(`only ${written} of ${bytes.length} bytes written`);
+  });
+}
+
+function removeFromArk(name) {
+  return withSerial(async () => {
+    const reply = await exchange(`RM|${ARK_FOLDER}/${name}`);
+    if (!reply.startsWith('OK')) throw new Error(reply);
+  });
+}
+
+// One table. The ARK uses the first file it finds for a slot, so the ones this replaces must
+// go, but only after the new one has arrived: if the transfer fails they are still there.
+async function sendTable(item) {
+  const name = outputName(item);
+  try {
+    await uploadBytes(`${ARK_FOLDER}/${name}`, new Uint8Array(buildWav(item.result.data)));
+  } catch (err) {
+    if (connected) { try { await removeFromArk(name); } catch (e) {} }   // no half written tables
+    throw err;
+  }
+  for (const old of arkFiles.get(item.slot) || []) {
+    if (old.toLowerCase() !== name.toLowerCase()) await removeFromArk(old);
+  }
+}
+
+function askAboutSlots(conflicts) {
+  const list = $('dialogList');
+  list.textContent = '';
+  for (const item of conflicts) {
+    const li = document.createElement('li');
+    li.textContent = `${outputName(item)} → replaces ${arkFiles.get(item.slot).join(', ')}`;
+    list.appendChild(li);
+  }
+  $('dialogOverlay').classList.add('active');
+  $('dialogCancelBtn').focus();
+  return new Promise(resolve => {
+    const finish = choice => {
+      $('dialogOverlay').classList.remove('active');
+      $('dialogCancelBtn').onclick = $('dialogFreeBtn').onclick = $('dialogReplaceBtn').onclick = null;
+      document.removeEventListener('keydown', onKey);
+      resolve(choice);
+    };
+    const onKey = e => { if (e.key === 'Escape') finish(null); };
+    document.addEventListener('keydown', onKey);
+    $('dialogCancelBtn').onclick = () => finish(null);
+    $('dialogFreeBtn').onclick = () => finish('free');
+    $('dialogReplaceBtn').onclick = () => finish('replace');
+  });
+}
+
+// False if there are not enough free slots; nothing changes then
+function moveToFreeSlots(conflicts) {
+  const used = new Set(arkFiles.keys());
+  for (const i of items) if (!conflicts.includes(i)) used.add(i.slot);
+  const free = freeSlots(conflicts.length, used);
+  if (free.length < conflicts.length) return false;
+  conflicts.forEach((item, n) => { item.slot = free[n]; });
+  return true;
+}
+
+function setProgress(label, done, total) {
+  const pct = total ? Math.round(done / total * 100) : 0;
+  $('progressContainer').classList.add('active');
+  $('progressLabel').textContent = label;
+  $('progressPercent').textContent = pct + '%';
+  $('progressFill').style.width = pct + '%';
+}
+
+async function sendAll() {
+  const ready = usable();
+  if (new Set(ready.map(i => i.slot)).size !== ready.length) {
+    log('Two files share a slot: change one before sending', 'error');
+    return;
+  }
+
+  sending = true;
+  updateConnectionUI();
+  try {
+    await refreshArk();   // the card may have changed since connecting
+    renderList();
+    const conflicts = ready.filter(i => arkFiles.has(i.slot));
+    if (conflicts.length) {
+      const choice = await askAboutSlots(conflicts);
+      if (!choice) { log('Nothing sent', 'warn'); return; }
+      if (choice === 'free' && !moveToFreeSlots(conflicts)) {
+        log('Not enough free slots on the ARK', 'error');
+        return;
+      }
+      renderList();
+    }
+
+    let failed = 0;
+    for (let i = 0; i < ready.length; i++) {
+      setProgress(`Sending ${outputName(ready[i])} (${i + 1}/${ready.length})`, i, ready.length);
+      try {
+        await sendTable(ready[i]);
+      } catch (err) {
+        if (!connected) throw err;
+        log(`${outputName(ready[i])}: ${err.message}`, 'error');
+        failed++;
+      }
+    }
+    setProgress('Done', ready.length, ready.length);
+    const sent = ready.length - failed;
+    if (sent) log(`Sent ${sent} ${sent === 1 ? 'table' : 'tables'} to ${ARK_FOLDER}. A track already playing a replaced slot keeps the old table until it loads again`, 'success');
+    if (failed) log(`${failed} failed`, 'error');
+  } catch (err) {
+    log('Send failed: ' + err.message, 'error');
+  } finally {
+    sending = false;
+    $('progressContainer').classList.remove('active');
+    if (connected) {
+      try { await refreshArk(); } catch (err) { log('Could not read ' + ARK_FOLDER + ': ' + err.message, 'error'); }
+    }
+    renderList();
+  }
+}
+
+// ── Events ──
+$('connectBtn').addEventListener('click', () => {
+  if (connected || waitingForHandshake) disconnectArk(); else connectArk();
+});
+$('sendBtn').addEventListener('click', sendAll);
+// ── Between ARK pages (samples, files, wavetables) the ARK stays in Computer Link: in the same tab,
+//    the next page connects by itself to the port the browser already allowed ──
+const ARK_LINK_KEY = 'arkLinked';
+// The ARK answers ARK_FM_PLAYING to HELLO while it plays: ask here, and LINK makes it stop and connect
+let stopAsked = false;
+async function onArkPlaying() {
+  if (stopAsked || !waitingForHandshake) return;   // several HELLO, several answers: ask once
+  stopAsked = true;
+  if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; }
+  if (!confirm('The ARK is playing. Stop it and connect?')) {
+    log('Not connected: the ARK keeps playing', 'warn');
+    await cleanupPort();
+    return;
+  }
+  if (!writer) return;
+  await writer.write('LINK\n');
+  handshakeTimer = setTimeout(async () => {
+    if (!waitingForHandshake) return;
+    log('ARK did not respond', 'error');
+    await cleanupPort();
+  }, 15000);
+}
+function rememberArkLink(on) {
+  try { if (on) sessionStorage.setItem(ARK_LINK_KEY, '1'); else sessionStorage.removeItem(ARK_LINK_KEY); } catch (e) {}
+}
+async function linkedArkPort() {
+  try {
+    if (!('serial' in navigator) || sessionStorage.getItem(ARK_LINK_KEY) !== '1') return null;
+    const ports = await navigator.serial.getPorts();
+    return ports.find(p => p.getInfo().usbVendorId === 0x16C0) || null;
+  } catch (e) { return null; }
+}
+// The ARK may still be finishing what the last page asked (an upload waits up to 15 s): say HELLO again until it answers
+function keepSayingHello() {
+  const timer = setInterval(() => {
+    if (!waitingForHandshake || !writer || stopAsked) { clearInterval(timer); return; }
+    writer.write('HELLO\n').catch(() => {});
+  }, 2000);
+}
+window.addEventListener('pagehide', () => { if (connected) rememberArkLink(true); });
+linkedArkPort().then(p => { if (p) { log('Reconnecting to the ARK...', 'warn'); connectArk(p); } });
+
+navigator.serial?.addEventListener('disconnect', async () => {
+  if (connected || waitingForHandshake) {
+    log('USB disconnected', 'error');
+    await cleanupPort();
+  }
+});
+if (!('serial' in navigator)) log('Sending to the ARK needs Chrome or Edge. Download works here', 'warn');
+
+for (const f of FORMATS) {
+  const o = document.createElement('option');
+  o.value = f.id;
+  o.textContent = f.label;
+  $('formatAll').appendChild(o);
+}
+
+$('formatAll').addEventListener('change', () => {
+  $('customField').hidden = $('formatAll').value !== 'custom';
+  items.forEach(i => { i.format = $('formatAll').value; });
+  reprocessAll();
+});
+$('customLen').addEventListener('change', reprocessAll);
+$('maxWaves').addEventListener('change', reprocessAll);
+$('harmonics').addEventListener('change', reprocessAll);
+
+$('addFilesBtn').addEventListener('click', () => $('fileInput').click());
+$('addFolderBtn').addEventListener('click', () => $('folderInput').click());
+$('libraryBtn').addEventListener('click', loadLibrary);
+$('fileInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+$('folderInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+$('saveBtn').addEventListener('click', saveAll);
+$('clearBtn').addEventListener('click', () => {
+  stopPlay();
+  items.length = 0;
+  selected = null;
+  renderList();
+  renderPreview();
+});
+$('wavePos').addEventListener('input', () => {
+  if (scanning) setScan(false);   // moving it by hand takes over from the scan
+  renderPreview();
+});
+$('playBtn').addEventListener('click', () => { if (playing) stopPlay(); else startPlay(); });
+$('scanBtn').addEventListener('click', () => setScan(!scanning));
+$('scanShape').addEventListener('change', () => sendScan(true));
+$('scanRate').addEventListener('input', () => { showScanRate(); sendScan(false); });
+showScanRate();
+window.addEventListener('resize', renderPreview);
+
+// Space: play / stop wherever the focus is, except while typing or with the dialog open.
+// Taken on keydown and keyup: a focused button would click on keyup, and play would toggle twice
+function spaceIsOurs(e) {
+  if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey) return false;
+  if ($('dialogOverlay').classList.contains('active')) return false;
+  const t = e.target;
+  if (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return false;
+  if (t.tagName === 'INPUT' && !['range', 'checkbox', 'button'].includes(t.type)) return false;
+  return true;
+}
+document.addEventListener('keydown', e => {
+  if (!spaceIsOurs(e)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (playing) stopPlay(); else startPlay();
+});
+document.addEventListener('keyup', e => { if (spaceIsOurs(e)) e.preventDefault(); });
+
+$('afterArkBtn').addEventListener('click', () => {
+  const free = freeSlots(items.length, new Set(arkFiles.keys()));
+  if (free.length < items.length) { log('Not enough free slots on the ARK', 'error'); return; }
+  items.forEach((item, n) => { item.slot = free[n]; });
+  renderList();
+  log(`Tables numbered from ${String(free[0]).padStart(3, '0')}, after the ARK's last one`, 'success');
+});
+
+// The ARK's own library, served next to this page: library/library.json lists its files
+async function loadLibrary() {
+  const btn = $('libraryBtn');
+  btn.disabled = true;
+  try {
+    const list = await fetch('library/library.json', { cache: 'no-cache' }).then(r => {
+      if (!r.ok) throw new Error('library.json: ' + r.status);
+      return r.json();
+    });
+    // 6 at a time, as many as the browser opens anyway; a file that fails is left out, not the rest
+    const files = [];
+    let failed = 0;
+    for (let i = 0; i < list.files.length; i += 6) {
+      await Promise.all(list.files.slice(i, i + 6).map(async name => {
+        try {
+          const r = await fetch('library/' + encodeURIComponent(name), { cache: 'no-cache' });   // same names, new tables
+          if (!r.ok) throw new Error(r.status);
+          files.push(new File([await r.blob()], name));
+        } catch (err) {
+          log(`${name}: ${err.message}`, 'error');
+          failed++;
+        }
+      }));
+    }
+    files.sort((a, b) => a.name.localeCompare(b.name));
+    await queueFiles(files);
+    log(`ARK library: ${files.length} tables`, failed ? 'warn' : 'success');
+  } catch (err) {
+    log('Could not load the ARK library' + (FROM_DISK ? ' (needs the page from the web, not from disk)' : '') + ': ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Dropping: files and whole folders.
+// On a page opened from disk (file://) Chrome refuses FileSystemEntry reads with an EncodingError,
+// so files come from getAsFile(), and folders there can only try file system handles. A handle
+// for a dropped folder may not answer for a long time, so it never holds up anything else.
+const FROM_DISK = location.protocol === 'file:';
+const FOLDER_WAIT_MS = 8000;
+let addQueue = Promise.resolve();
+
+// One addFiles at a time: each one picks free slots while it reads its files
+function queueFiles(files) {
+  addQueue = addQueue.then(() => addFiles(files)).catch(err => {
+    log('Could not read the dropped files: ' + err.message, 'error');
+  });
+  return addQueue;
+}
+
+async function collectHandle(dir, out) {
+  for await (const handle of dir.values()) {
+    if (handle.kind === 'file') out.push(await handle.getFile());
+    else await collectHandle(handle, out);
+  }
+}
+
+function readEntries(reader) {
+  return new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+}
+
+async function collectEntry(entry, out) {
+  if (entry.isFile) {
+    out.push(await new Promise((resolve, reject) => entry.file(resolve, reject)));
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    let batch;
+    do {
+      batch = await readEntries(reader);
+      for (const child of batch) await collectEntry(child, out);
+    } while (batch.length);
+  }
+}
+
+// The drop data stops being readable when the event ends: everything is taken from it here,
+// before the first await, and only the folders are read afterwards.
+function readDrop(dataTransfer) {
+  const files = [];
+  const folders = [];
+  const list = dataTransfer.items ? [...dataTransfer.items].filter(i => i.kind === 'file') : [];
+  if (!list.length) return { files: [...dataTransfer.files], folders };
+  for (const item of list) {
+    const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+    if (entry && entry.isDirectory) {
+      folders.push({ name: entry.name, entry, handle: FROM_DISK && item.getAsFileSystemHandle ? item.getAsFileSystemHandle() : null });
+    } else {
+      const file = item.getAsFile();
+      if (file) files.push(file);
+    }
+  }
+  return { files, folders };
+}
+
+async function readFolder(folder) {
+  const found = [];
+  const slow = setTimeout(() => {
+    log(`Still waiting for the folder ${folder.name}. If nothing happens, use + Folder`, 'warn');
+  }, FOLDER_WAIT_MS);
+  try {
+    if (folder.handle) await collectHandle(await folder.handle, found);
+    else await collectEntry(folder.entry, found);
+    await queueFiles(found);
+  } catch (err) {
+    log(`Could not read the folder ${folder.name}: ${err.message}. Use + Folder`, 'error');
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+let dragDepth = 0;
+document.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('dropzone').classList.add('active'); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('dragleave', e => {
+  e.preventDefault();
+  if (--dragDepth <= 0) { dragDepth = 0; $('dropzone').classList.remove('active'); }
+});
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0;
+  $('dropzone').classList.remove('active');
+  const { files, folders } = readDrop(e.dataTransfer);
+  if (files.length) queueFiles(files);
+  folders.forEach(readFolder);
+});
+
+renderList();
+</script>
+</body>
+</html>

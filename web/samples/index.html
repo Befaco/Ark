@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARK · Sample Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --surface: #131316;
+    --surface-2: #1a1a1f;
+    --surface-3: #222228;
+    --border: #2a2a32;
+    --border-hover: #3a3a44;
+    --text: #e8e8ec;
+    --text-dim: #8888a0;
+    --text-muted: #55556a;
+    --accent: #00d4aa;
+    --accent-dim: #00d4aa33;
+    --accent-glow: #00d4aa22;
+    --danger: #ff4466;
+    --danger-dim: #ff446633;
+    --warn: #ffaa33;
+    --warn-dim: #ffaa3333;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+    flex: none;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 32px; height: 32px; background: var(--accent); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-weight: 700; font-size: 14px; color: var(--bg);
+  }
+  .logo-text { font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: 0.5px; }
+  .logo-text a { color: inherit; text-decoration: none; }
+  .logo-text span { color: var(--text-dim); font-weight: 400; }
+  .header-actions { display: flex; align-items: center; gap: 12px; }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: var(--mono); font-size: 12px; font-weight: 500; padding: 8px 16px;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text);
+    cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--border-hover); background: var(--surface-3); }
+  .btn-accent { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .btn-accent:hover { opacity: 0.9; background: var(--accent); }
+  .btn-danger { color: var(--danger); }
+  .btn-danger:hover { background: var(--danger-dim); border-color: var(--danger); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-block { width: 100%; justify-content: center; }
+
+  /* ── Status ── */
+  .status { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); transition: background 0.3s ease; }
+  .status-dot.connected { background: var(--accent); box-shadow: 0 0 8px var(--accent-dim); }
+  .status-dot.waiting { background: var(--warn); animation: pulse 1s ease infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* ── Layout ── */
+  .layout {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.4fr) 260px;
+  }
+  .pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
+  .pane:last-child { border-right: none; }
+  .pane-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .pane-title {
+    font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .pane-sub { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px; }
+  .scroll::-webkit-scrollbar { width: 6px; }
+  .scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Inputs ── */
+  input[type=text], input[type=search], input[type=number] {
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px;
+    outline: none; transition: border-color 0.15s;
+  }
+  input:focus { border-color: var(--accent); }
+  input[type=number] { width: 64px; }
+  .search-bar { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center; }
+  .search-bar input { flex: 1; min-width: 0; }
+
+  /* ── Rows ── */
+  .row {
+    display: grid; align-items: center; gap: 8px;
+    padding: 5px 8px; border-radius: 6px; font-size: 13px; cursor: default;
+    transition: background 0.1s ease; user-select: none;
+  }
+  .row:hover { background: var(--surface-2); }
+  .row.selected { background: var(--accent-dim); }
+  .disk-row { grid-template-columns: 28px 1fr auto 28px; cursor: pointer; }
+  .bank-row { grid-template-columns: 30px 28px minmax(0, 1fr) auto 28px; }
+  .row-num { font-family: var(--mono); font-size: 11px; color: var(--text-muted); text-align: right; }
+  .row-name { font-family: var(--mono); font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-path { font-family: var(--mono); font-size: 10px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-meta { font-family: var(--mono); font-size: 11px; color: var(--text-dim); white-space: nowrap; text-align: right; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+  .handle { cursor: grab; border-radius: 4px; padding: 4px 4px 4px 0; }
+  .handle:hover { color: var(--text); background: var(--surface-3); }
+  .handle:hover::before { content: '⠿ '; color: var(--text-muted); }
+  .bank-row.dragging { opacity: 0.4; }
+  .bank-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+  .bank-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+  #diskList:focus { outline: none; }
+  .disk-row.cursor { box-shadow: inset 2px 0 0 var(--text-muted); }
+  #diskList:focus .disk-row.cursor { box-shadow: inset 2px 0 0 var(--accent); }
+  .dir-row .dir-icon { text-align: center; font-size: 14px; opacity: 0.8; }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; }
+  .crumbs:empty { display: none; }
+  .crumb { color: var(--text-dim); cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .crumb:hover { color: var(--text); background: var(--surface-3); }
+  .crumb.active { color: var(--text); cursor: default; background: none; }
+  .crumb-sep { color: var(--text-muted); }
+  .name-cell { display: flex; align-items: center; min-width: 0; }
+  .name-cell .name-input { flex: 1 1 auto; min-width: 60px; }
+  .row-meta.warn { color: var(--warn); }
+  .row-meta.error { color: var(--danger); }
+  .name-input {
+    width: 100%; background: transparent !important; border-color: transparent !important; padding: 3px 6px !important;
+    font-weight: 500;
+  }
+  .name-input:hover { border-color: var(--border) !important; }
+  .name-input:focus { border-color: var(--accent) !important; background: var(--surface-2) !important; }
+
+  .icon-btn {
+    width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 4px; background: none; color: var(--text-dim); cursor: pointer;
+    font-size: 13px; transition: all 0.15s;
+  }
+  .icon-btn:hover { color: var(--text); background: var(--surface-3); }
+  .icon-btn.active { color: var(--accent); background: var(--accent-dim); }
+  .icon-btn.del:hover { color: var(--danger); background: var(--danger-dim); }
+
+  .badge {
+    font-family: var(--mono); font-size: 9px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 1px;
+  }
+  .badge.new { background: var(--accent-dim); color: var(--accent); }
+  .badge.ren { background: var(--warn-dim); color: var(--warn); }
+
+  /* ── Bank tabs ── */
+  .tabs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .tab {
+    font-family: var(--mono); font-size: 11px; padding: 6px 4px; border-radius: 6px; text-align: center;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim); cursor: pointer;
+    transition: all 0.15s; position: relative; overflow: hidden;
+  }
+  .tab:hover { border-color: var(--border-hover); color: var(--text); }
+  .tab.active { border-color: var(--accent); color: var(--text); background: var(--accent-glow); }
+  .tab.drop { border-color: var(--accent); background: var(--accent-dim); }
+  .tab-num { font-weight: 700; }
+  .tab-name { display: block; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tab-count { display: block; font-size: 9px; color: var(--text-muted); }
+  .tab.dirty::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+
+  .bank-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .bank-head label { font-family: var(--mono); font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  #bankName { width: 100px; text-transform: none; }
+  .bank-head .spacer { flex: 1; }
+  .bank-drop { position: relative; }
+  .bank-drop.drop { outline: 2px dashed var(--accent); outline-offset: -6px; background: var(--accent-glow); }
+
+  /* ── Side panel ── */
+  .side-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  /* Ficha del sample del navegador del ordenador: debajo de la lista */
+  .sample-info { border-top: 1px solid var(--border); padding: 10px 12px 12px; display: none; flex-shrink: 0; }
+  #diskList { min-height: 120px; }
+  .sample-info.show { display: block; }
+  .sample-info .si-name { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }
+  .sample-info canvas { display: block; width: 100%; height: 44px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
+  .sample-info .si-grid { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 10px; margin-top: 8px; font-family: var(--mono); font-size: 11px; }
+  .sample-info .si-k { color: var(--text-muted); }
+  .sample-info .si-v { color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sample-info .si-ark { margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--accent); }
+  .sample-info .si-ark.convert { color: var(--warn); }
+  .sample-info .si-ark.error { color: var(--danger); }
+  .side-section h3 { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .opt { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); margin: 7px 0; }
+  .opt input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; }
+  .opt .unit { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+  .opt .grow { flex: 1; }
+  .opt.sub { margin-left: 22px; }
+  .hint { font-size: 12px; color: var(--text-dim); line-height: 1.5; margin-top: 8px; }
+  .side-buttons { display: flex; flex-direction: column; gap: 6px; }
+
+  /* ── Empty ── */
+  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; height: 100%; gap: 12px; color: var(--text-muted); padding: 24px; }
+  .empty-icon { font-size: 40px; opacity: 0.3; }
+  .empty-text { font-family: var(--mono); font-size: 13px; }
+  .empty-hint { font-size: 12px; line-height: 1.5; max-width: 300px; }
+
+  /* ── Progress + log ── */
+  .bottom { flex: none; }
+  .progress { display: none; padding: 10px 24px; border-top: 1px solid var(--border); background: var(--surface); }
+  .progress.active { display: block; }
+  .progress-info { display: flex; justify-content: space-between; margin-bottom: 8px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+  .progress-track { height: 4px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.2s ease; width: 0%; }
+  .log-panel {
+    border-top: 1px solid var(--border); background: var(--surface); height: 110px; overflow-y: auto;
+    padding: 8px 16px; font-family: var(--mono); font-size: 11px; color: var(--text-dim); line-height: 1.8;
+  }
+  .log-entry { display: flex; gap: 8px; }
+  .log-time { color: var(--text-muted); flex: none; }
+  .log-msg.error { color: var(--danger); }
+  .log-msg.success { color: var(--accent); }
+  .log-msg.warn { color: var(--warn); }
+
+  /* ── Dialog ── */
+  .dialog-overlay { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; }
+  .dialog-overlay.active { display: flex; }
+  .dialog { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; max-width: 440px; width: 90%; }
+  .dialog-title { font-family: var(--mono); font-weight: 600; font-size: 14px; margin-bottom: 12px; }
+  .dialog-text { font-size: 13px; color: var(--text-dim); margin-bottom: 20px; line-height: 1.5; white-space: pre-line; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 1000px) {
+    body { overflow: auto; height: auto; }
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .pane { min-width: 0; }
+    .pane { border-right: none; border-bottom: 1px solid var(--border); max-height: 70vh; }
+    .tabs { grid-template-columns: repeat(4, 1fr); }
+    header, .bank-head, .pane-head { flex-wrap: wrap; gap: 10px; }
+    header { padding: 12px 16px; }
+    .bank-row { grid-template-columns: 30px 28px minmax(0, 1fr) 28px; }
+    .bank-row .row-meta { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">A</div>
+    <div class="logo-text"><a href="../" title="ARK main page">ARK</a> <span>· Sample Manager</span></div>
+  </div>
+  <div class="header-actions">
+    <div class="status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Disconnected</span>
+    </div>
+    <button class="btn btn-accent" id="connectBtn" onclick="toggleConnection()">⏻ Connect</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Computer ── -->
+  <section class="pane">
+    <div class="pane-head">
+      <span class="pane-title">Computer</span>
+      <span class="pane-sub" id="diskCount"></span>
+      <button class="btn btn-sm" onclick="openDiskFolder()">📁 Open folder</button>
+    </div>
+    <div class="search-bar">
+      <input type="search" id="diskSearch" placeholder="Search in this folder: snare, kick 909…" oninput="renderDisk()">
+      <button class="btn btn-sm" id="addSelectedBtn" onclick="addSelectedFromDisk()" disabled title="Add the selected samples to the current bank">+ Add</button>
+    </div>
+    <div class="crumbs" id="diskCrumbs"></div>
+    <div class="scroll" id="diskList" tabindex="0">
+      <div class="empty">
+        <div class="empty-icon">📁</div>
+        <div class="empty-text">No folder open</div>
+        <div class="empty-hint">Open your sample library to browse its folders or search it by name. Click a sample to hear it (or go through them with ↑ ↓), double-click or drag it to add it to a bank.</div>
+      </div>
+    </div>
+    <div class="sample-info" id="sampleInfo">
+      <div class="si-name" id="siName"></div>
+      <canvas id="siWave" height="44"></canvas>
+      <div class="si-grid">
+        <span class="si-k">Format</span><span class="si-v" id="siFormat"></span>
+        <span class="si-k">Length</span><span class="si-v" id="siLength"></span>
+        <span class="si-k">Chan.</span><span class="si-v" id="siChannels"></span>
+        <span class="si-k">Peak</span><span class="si-v" id="siPeak"></span>
+        <span class="si-k">Rate</span><span class="si-v" id="siRate"></span>
+        <span class="si-k">Size</span><span class="si-v" id="siSize"></span>
+        <span class="si-k">Bits</span><span class="si-v" id="siBits"></span>
+      </div>
+      <div class="si-ark" id="siArk"></div>
+    </div>
+  </section>
+
+  <!-- ── Banks ── -->
+  <section class="pane">
+    <div class="tabs" id="tabs"></div>
+    <div class="bank-head">
+      <label for="bankName">Bank name</label>
+      <input type="text" id="bankName" maxlength="7" spellcheck="false" oninput="onBankNameInput()">
+      <span class="pane-sub" id="bankCount"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-sm" id="reloadBankBtn" onclick="reloadBank()" disabled title="Discard the changes in this bank and read it again from the ARK">↻ From ARK</button>
+      <button class="btn btn-sm btn-danger" onclick="clearBank()" title="Remove every sample from this bank">Clear</button>
+    </div>
+    <div class="scroll bank-drop" id="bankList"></div>
+  </section>
+
+  <!-- ── Options and saving ── -->
+  <section class="pane">
+    <div class="scroll" style="padding:0">
+      <div class="side-section">
+        <h3>Conversion</h3>
+        <div class="opt"><input type="checkbox" id="optMono" onchange="onOptionsChange()"><label for="optMono">Mix to mono</label></div>
+        <div class="opt"><input type="checkbox" id="optNormalize" onchange="onOptionsChange()"><label for="optNormalize" class="grow">Normalize</label>
+          <input type="number" id="optNormalizeDb" value="-0.3" step="0.1" max="0" min="-24" onchange="onOptionsChange()"><span class="unit">dB</span></div>
+        <div class="opt"><input type="checkbox" id="optTrim" onchange="onOptionsChange()"><label for="optTrim" class="grow">Trim silence</label>
+          <input type="number" id="optTrimDb" value="-60" step="1" max="-20" min="-96" onchange="onOptionsChange()"><span class="unit">dB</span></div>
+        <div class="opt"><span class="grow">Fade in</span><input type="number" id="optFadeIn" value="0" step="1" min="0" max="1000" onchange="onOptionsChange()"><span class="unit">ms</span></div>
+        <div class="opt"><span class="grow">Fade out</span><input type="number" id="optFadeOut" value="0" step="1" min="0" max="5000" onchange="onOptionsChange()"><span class="unit">ms</span></div>
+        <div class="opt"><input type="checkbox" id="optDither" checked onchange="onOptionsChange()"><label for="optDither">Dither (TPDF)</label></div>
+        <div class="opt sub"><input type="checkbox" id="optShaping" onchange="onOptionsChange()"><label for="optShaping">Noise shaping</label></div>
+        <div class="hint">Every sample is turned into a 16 bit, 44.1 kHz WAV, the format the ARK plays. Other rates go through a high quality sinc resampler. These options apply to the samples you add from the computer; files that already are 16 bit / 44.1 kHz are copied untouched unless an option changes them.</div>
+      </div>
+
+      <div class="side-section">
+        <h3>ARK</h3>
+        <div class="side-buttons">
+          <button class="btn btn-accent btn-block" id="saveArkBtn" onclick="saveBankToArk(current)" disabled>↑ Save bank to ARK</button>
+          <button class="btn btn-block" id="saveArkAllBtn" onclick="saveAllToArk()" disabled>↑ Save all banks to ARK</button>
+        </div>
+        <div class="hint">The ARK imports the new samples when you leave File Manager mode. A new bank name shows after restarting the ARK.</div>
+      </div>
+
+      <div class="side-section">
+        <h3>Computer</h3>
+        <div class="side-buttons">
+          <button class="btn btn-block" onclick="saveToComputer([current])">↓ Save bank to computer</button>
+          <button class="btn btn-block" onclick="saveToComputer([0,1,2,3,4,5,6,7])">↓ Save all banks to computer</button>
+          <button class="btn btn-block" onclick="loadFromComputer()">↑ Load banks from computer</button>
+        </div>
+        <div class="hint">Banks are saved as <b>WAV/1…8</b> plus <b>SAMPLES/n/BANK.TXT</b>, the same layout as the microSD. The WAV folder also works from a USB stick.</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="bottom">
+  <div class="progress" id="progress">
+    <div class="progress-info"><span id="progressLabel"></span><span id="progressPercent"></span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+  <div class="log-panel" id="logPanel"></div>
+</div>
+
+<div class="dialog-overlay" id="dialogOverlay">
+  <div class="dialog">
+    <div class="dialog-title" id="dialogTitle"></div>
+    <div class="dialog-text" id="dialogText"></div>
+    <div class="dialog-actions">
+      <button class="btn btn-sm" onclick="closeDialog(false)">Cancel</button>
+      <button class="btn btn-sm btn-accent" id="dialogOk" onclick="closeDialog(true)">OK</button>
+    </div>
+  </div>
+</div>
+
+<script src="ark-audio.js"></script>
+<script>
+'use strict';
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+const NUM_BANKS = ArkAudio.ARK_BANKS;
+const MAX_PER_BANK = ArkAudio.ARK_SAMPLES_PER_BANK;
+// Names the firmware uses when a bank has no BANK.TXT (seqData.h)
+const DEFAULT_BANK_NAMES = ['KICK', 'SNARE', 'HAT', 'RIMCLAP', 'TOM', 'LOOP', 'TONAL', 'LONG'];
+const AUDIO_EXT = /\.(wav|wave|aif|aiff|aifc|flac|mp3|ogg|oga|m4a|aac|opus|caf)$/i;
+
+// item: { id, name, source: 'ark'|'local', arkName, arkSize, bytes, file, origin,
+//         state: 'ark'|'converting'|'ready'|'error', info, error, job }
+//   source 'ark':   it is on the ARK as /WAV/n/arkName. bytes = its WAV once downloaded.
+//   source 'local': comes from the computer. bytes = the converted WAV.
+const banks = DEFAULT_BANK_NAMES.map((name) => ({
+  name, arkName: null, items: [], removed: [], fromArk: false,
+}));
+let current = 0;
+let nextItemId = 1;
+let busy = false;
+
+// ═══════════════════════════════════════════════
+//  LOG, PROGRESS, DIALOG
+// ═══════════════════════════════════════════════
+function log(msg, type = '') {
+  const panel = document.getElementById('logPanel');
+  const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="log-time">${time}</span><span class="log-msg ${type}">${escapeHtml(msg)}</span>`;
+  panel.appendChild(entry);
+  panel.scrollTop = panel.scrollHeight;
+}
+
+function progress(label, fraction) {
+  const box = document.getElementById('progress');
+  if (label === null) { box.classList.remove('active'); return; }
+  box.classList.add('active');
+  document.getElementById('progressLabel').textContent = label;
+  const pct = Math.max(0, Math.min(100, Math.round((fraction || 0) * 100)));
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressPercent').textContent = pct + '%';
+}
+
+let dialogResolve = null;
+function ask(title, text, okLabel = 'OK') {
+  document.getElementById('dialogTitle').textContent = title;
+  document.getElementById('dialogText').textContent = text;
+  document.getElementById('dialogOk').textContent = okLabel;
+  document.getElementById('dialogOverlay').classList.add('active');
+  return new Promise((resolve) => { dialogResolve = resolve; });
+}
+function closeDialog(ok) {
+  document.getElementById('dialogOverlay').classList.remove('active');
+  if (dialogResolve) { const r = dialogResolve; dialogResolve = null; r(ok); }
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+function formatSeconds(s) { return s < 10 ? s.toFixed(2) + ' s' : s.toFixed(1) + ' s'; }
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+// ═══════════════════════════════════════════════
+//  SERIAL (same protocol as the File Manager)
+// ═══════════════════════════════════════════════
+const CMD = { LIST: 'LS', UPLOAD: 'UP', DOWNLOAD: 'DN', PARTIAL: 'DP', VERSION: 'VR', DELETE: 'RM', MKDIR: 'MK', ACK: 'OK', ERROR: 'ER', DATA: 'DA', END: 'ED' };
+
+let port = null, reader = null, writer = null, readableStreamClosed = null, writableStreamClosed = null;
+let connected = false, waitingForHandshake = false, handshakeTimeout = null;
+let firmwareFeatures = [];
+let responseBuffer = '';
+let lineQueue = [], lineWaiter = null;
+let serialQueue = Promise.resolve();
+
+function setStatus(state, text) {
+  document.getElementById('statusDot').className = 'status-dot' + (state !== 'off' ? ' ' + state : '');
+  document.getElementById('statusText').textContent = text;
+}
+
+async function toggleConnection() {
+  if (connected || waitingForHandshake) await disconnect();
+  else await connectSerial();
+}
+
+async function connectSerial(knownPort = null) {
+  if (!('serial' in navigator)) { log('WebSerial is not supported in this browser. Use Chrome or Edge.', 'error'); return; }
+  try {
+    if (port) { await cleanupPort(); await sleep(500); }
+    port = knownPort || await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200, bufferSize: 65536 });
+    const textDecoder = new TextDecoderStream();
+    const textEncoder = new TextEncoderStream();
+    readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+    writableStreamClosed = textEncoder.readable.pipeTo(port.writable);
+    reader = textDecoder.readable.getReader();
+    writer = textEncoder.writable.getWriter();
+    await writer.write('HELLO\n');
+
+    setStatus('waiting', 'Waiting for ARK...');
+    log('Connecting...', 'warn');
+    const btn = document.getElementById('connectBtn');
+    btn.textContent = '⏻ Cancel';
+    btn.className = 'btn btn-danger';
+
+    waitingForHandshake = true;
+    readLoop();
+    if (knownPort) keepSayingHello();
+    handshakeTimeout = setTimeout(() => {
+      if (waitingForHandshake) {
+        waitingForHandshake = false;
+        log('ARK did not respond. With an older firmware, open Computer Link on the ARK first (Samples & Files).', 'error');
+        disconnect();
+      }
+    }, knownPort ? 25000 : 15000);
+  } catch (err) {
+    if (err.name !== 'NotFoundError') log('Connection failed: ' + err.message, 'error');
+    await cleanupPort();
+  }
+}
+
+async function cleanupPort() {
+  const r = reader, w = writer, p = port, rsc = readableStreamClosed, wsc = writableStreamClosed;
+  reader = writer = port = readableStreamClosed = writableStreamClosed = null;
+  rememberArkLink(false);
+  stopAsked = false;
+  connected = false;
+  waitingForHandshake = false;
+  firmwareFeatures = [];
+  responseBuffer = '';
+  if (handshakeTimeout) { clearTimeout(handshakeTimeout); handshakeTimeout = null; }
+  resetSerialQueue();
+  try { if (r) await r.cancel(); } catch (e) {}
+  try { if (rsc) await rsc.catch(() => {}); } catch (e) {}
+  try { if (w) await w.close(); } catch (e) {}
+  try { if (wsc) await wsc.catch(() => {}); } catch (e) {}
+  try { if (p) await p.close(); } catch (e) {}
+  updateConnectionUI();
+}
+
+async function disconnect() {
+  if (connected && writer) {
+    try { await writer.write('EX\n'); await sleep(300); } catch (e) {}
+  }
+  await cleanupPort();
+  log('Disconnected. The ARK now imports the new samples.', 'warn');
+}
+
+function updateConnectionUI() {
+  setStatus(connected ? 'connected' : 'off', connected ? 'Connected' : 'Disconnected');
+  const btn = document.getElementById('connectBtn');
+  btn.textContent = connected ? '⏻ Disconnect' : '⏻ Connect';
+  btn.className = connected ? 'btn btn-danger' : 'btn btn-accent';
+  updateButtons();
+}
+
+function withSerial(task) {
+  const run = serialQueue.then(() => { lineQueue = []; return task(); });
+  serialQueue = run.catch(() => {});
+  return run;
+}
+
+function resetSerialQueue() {
+  serialQueue = Promise.resolve();
+  lineQueue = [];
+  if (lineWaiter) {
+    const waiter = lineWaiter;
+    lineWaiter = null;
+    clearTimeout(waiter.timer);
+    waiter.reject(new Error('Disconnected'));
+  }
+}
+
+function deliverLine(line) {
+  if (lineWaiter) {
+    const waiter = lineWaiter;
+    lineWaiter = null;
+    clearTimeout(waiter.timer);
+    waiter.resolve(line);
+  } else {
+    lineQueue.push(line);
+  }
+}
+
+function receiveLine(timeoutMs) {
+  if (lineQueue.length > 0) return Promise.resolve(lineQueue.shift());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { lineWaiter = null; reject(new Error('Timeout')); }, timeoutMs);
+    lineWaiter = { resolve, reject, timer };
+  });
+}
+
+async function sendLine(text) {
+  if (!writer) throw new Error('Not connected');
+  await writer.write(text + '\n');
+}
+
+async function readLoop() {
+  try {
+    while (reader) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      responseBuffer += value;
+      while (responseBuffer.includes('\n')) {
+        const idx = responseBuffer.indexOf('\n');
+        const line = responseBuffer.slice(0, idx).trim();
+        responseBuffer = responseBuffer.slice(idx + 1);
+
+        if (waitingForHandshake && line === 'ARK_FM_READY') {
+          waitingForHandshake = false;
+          if (handshakeTimeout) { clearTimeout(handshakeTimeout); handshakeTimeout = null; }
+          await writer.write('OK\n');
+          connected = true;
+          updateConnectionUI();
+          log('ARK File Manager mode active', 'success');
+          detectFirmware().then(loadAllBanksFromArk);
+          continue;
+        }
+        if (line === 'BYE') {
+          log('ARK left File Manager mode', 'warn');
+          await cleanupPort();
+          return;
+        }
+        if (line === 'ARK_FM_READY') continue;
+        if (line === 'ARK_FM_PLAYING') { await onArkPlaying(); continue; }
+        deliverLine(line);
+      }
+    }
+  } catch (e) {
+    if (connected || waitingForHandshake) {
+      log('Connection lost', 'error');
+      await cleanupPort();
+    }
+  }
+}
+
+// ── Between ARK pages (samples, files, wavetables) the ARK stays in Computer Link: in the same tab,
+//    the next page connects by itself to the port the browser already allowed ──
+const ARK_LINK_KEY = 'arkLinked';
+// The ARK answers ARK_FM_PLAYING to HELLO while it plays: ask here, and LINK makes it stop and connect
+let stopAsked = false;
+async function onArkPlaying() {
+  if (stopAsked || !waitingForHandshake) return;   // several HELLO, several answers: ask once
+  stopAsked = true;
+  if (handshakeTimeout) { clearTimeout(handshakeTimeout); handshakeTimeout = null; }
+  if (!confirm('The ARK is playing. Stop it and connect?')) {
+    log('Not connected: the ARK keeps playing', 'warn');
+    await cleanupPort();
+    return;
+  }
+  if (!writer) return;
+  await writer.write('LINK\n');
+  handshakeTimeout = setTimeout(async () => {
+    if (!waitingForHandshake) return;
+    log('ARK did not respond', 'error');
+    await cleanupPort();
+  }, 15000);
+}
+function rememberArkLink(on) {
+  try { if (on) sessionStorage.setItem(ARK_LINK_KEY, '1'); else sessionStorage.removeItem(ARK_LINK_KEY); } catch (e) {}
+}
+async function linkedArkPort() {
+  try {
+    if (!('serial' in navigator) || sessionStorage.getItem(ARK_LINK_KEY) !== '1') return null;
+    const ports = await navigator.serial.getPorts();
+    return ports.find(p => p.getInfo().usbVendorId === 0x16C0) || null;
+  } catch (e) { return null; }
+}
+// The ARK may still be finishing what the last page asked (an upload waits up to 15 s): say HELLO again until it answers
+function keepSayingHello() {
+  const timer = setInterval(() => {
+    if (!waitingForHandshake || !writer || stopAsked) { clearInterval(timer); return; }
+    writer.write('HELLO\n').catch(() => {});
+  }, 2000);
+}
+window.addEventListener('pagehide', () => { if (connected) rememberArkLink(true); });
+linkedArkPort().then(p => { if (p) { log('Reconnecting to the ARK...', 'warn'); connectSerial(p); } });
+
+navigator.serial?.addEventListener('disconnect', async () => {
+  if (connected || waitingForHandshake) {
+    log('USB disconnected', 'error');
+    await cleanupPort();
+  }
+});
+
+async function exchange(cmd, timeoutMs = 5000) {
+  await sendLine(cmd);
+  return receiveLine(timeoutMs);
+}
+function sendCommand(cmd, timeoutMs) { return withSerial(() => exchange(cmd, timeoutMs)); }
+
+async function detectFirmware() {
+  firmwareFeatures = [];
+  try {
+    const parts = (await sendCommand(CMD.VERSION, 1000)).split('|');
+    if (parts[0] === CMD.VERSION) {
+      firmwareFeatures = (parts[2] || '').split(',');
+      log('ARK firmware ' + (parseInt(parts[1]) / 100).toFixed(2));
+    }
+  } catch (e) {}
+}
+
+function decodeDataLine(line) {
+  if (!line.startsWith('DA|')) return null;
+  try {
+    const binary = atob(line.slice(3));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch (e) { return null; }
+}
+
+// DN or DP: OK|size, then DA| blocks (each answered with OK) until ED. Only inside withSerial().
+async function receiveFileData(cmd, onProgress) {
+  const response = await exchange(cmd);
+  if (!response.startsWith(CMD.ACK)) throw new Error(response);
+  const fileSize = parseInt(response.split('|')[1]) || 0;
+  const chunks = [];
+  let total = 0, badLines = 0;
+  while (true) {
+    const line = await receiveLine(10000);
+    if (line === 'ED') break;
+    if (line.startsWith(CMD.ERROR)) throw new Error(line);
+    const bytes = decodeDataLine(line);
+    if (bytes) { chunks.push(bytes); total += bytes.length; if (onProgress) onProgress(total, fileSize); }
+    else badLines++;
+    await sendLine(CMD.ACK);
+  }
+  if (badLines > 0) throw new Error(`damaged data (${badLines} lines)`);
+  const data = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { data.set(c, off); off += c.length; }
+  return { data, fileSize };
+}
+
+async function downloadBytes(path, onProgress) {
+  const { data, fileSize } = await withSerial(() => receiveFileData(CMD.DOWNLOAD + '|' + path, onProgress));
+  if (data.length !== fileSize) throw new Error(`got ${data.length} of ${fileSize} bytes`);
+  return data;
+}
+
+async function downloadRange(path, start, length) {
+  return (await withSerial(() => receiveFileData(`${CMD.PARTIAL}|${path}|${start}|${length}`))).data;
+}
+
+const UPLOAD_CHUNK_SIZE = 4096;
+const UPLOAD_MAX_UNACKED = 8;
+const UPLOAD_ACK_TIMEOUT_MS = 20000;
+
+// bytes: Uint8Array or ArrayBuffer
+async function uploadBytes(path, bytes, onProgress) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  await withSerial(async () => {
+    const response = await exchange(CMD.UPLOAD + '|' + path + '|' + data.length);
+    if (!response.startsWith(CMD.ACK)) throw new Error(response);
+    const expectAck = async () => {
+      const ack = await receiveLine(UPLOAD_ACK_TIMEOUT_MS);
+      if (!ack.startsWith(CMD.ACK)) throw new Error(ack);
+      return ack;
+    };
+    const totalChunks = Math.ceil(data.length / UPLOAD_CHUNK_SIZE);
+    let unacked = 0;
+    for (let c = 0; c < totalChunks; c++) {
+      const chunk = data.subarray(c * UPLOAD_CHUNK_SIZE, (c + 1) * UPLOAD_CHUNK_SIZE);
+      let binary = '';
+      for (let i = 0; i < chunk.length; i++) binary += String.fromCharCode(chunk[i]);
+      await sendLine(CMD.DATA + '|' + btoa(binary));
+      if (onProgress) onProgress(c + 1, totalChunks);
+      if (++unacked >= UPLOAD_MAX_UNACKED) { await expectAck(); unacked--; }
+    }
+    await sendLine(CMD.END);
+    while (unacked > 0) { await expectAck(); unacked--; }
+    const written = parseInt((await expectAck()).split('|')[1]);
+    if (written !== data.length) throw new Error(`only ${written} of ${data.length} bytes written`);
+  });
+}
+
+async function arkList(path) {
+  const response = await sendCommand(CMD.LIST + '|' + path);
+  if (response.startsWith(CMD.ERROR)) return null;
+  return JSON.parse(response);
+}
+async function arkMkdir(path) { await sendCommand(CMD.MKDIR + '|' + path); }   // ER if it exists: fine
+async function arkDelete(path) {
+  const r = await sendCommand(CMD.DELETE + '|' + path);
+  if (!r.startsWith(CMD.ACK)) throw new Error(r);
+}
+
+// ═══════════════════════════════════════════════
+//  BANKS ON THE ARK
+// ═══════════════════════════════════════════════
+const wavDir = (b) => `/WAV/${b + 1}`;
+const isImportable = (name) => name.length > 4 && name.length <= ArkAudio.ARK_MAX_NAME && name[0] !== '.' && /\.wav$/i.test(name);
+
+async function readArkBankName(b) {
+  try {
+    const bytes = await downloadBytes(`/SAMPLES/${b + 1}/BANK.TXT`);
+    const text = new TextDecoder().decode(bytes).split(/[\r\n]/)[0].slice(0, ArkAudio.ARK_MAX_BANK_NAME);
+    return text || DEFAULT_BANK_NAMES[b];
+  } catch (e) {
+    return DEFAULT_BANK_NAMES[b];
+  }
+}
+
+// Reads bank b from the ARK. The samples added from the computer stay; Ark samples and changes are reset.
+async function loadBankFromArk(b, table) {
+  const bank = banks[b];
+  if (table === undefined) { const all = await readArkTable(); table = all ? all[b] : null; }
+  bank.table = table || [];
+  const entries = await arkList(wavDir(b) + '/');
+  const arkItems = (entries || [])
+    .filter((e) => e.type !== 'dir' && isImportable(e.name))
+    .map((e) => ({ id: nextItemId++, name: e.name, source: 'ark', arkName: e.name, arkSize: e.size || 0, state: 'ark', origin: 'ARK' }));
+  const skipped = (entries || []).filter((e) => e.type !== 'dir' && /\.wav$/i.test(e.name) && !isImportable(e.name));
+  for (const e of skipped) log(`Bank ${b + 1}: "${e.name}" is ignored by the ARK (name longer than ${ArkAudio.ARK_MAX_NAME} characters)`, 'warn');
+
+  const local = bank.items.filter((it) => it.source === 'local');
+  bank.items = arkItems;
+  bank.removed = [];
+  for (const it of local) { it.name = uniqueName(b, it.name, it); bank.items.push(it); }
+  sortBank(bank);
+  const name = await readArkBankName(b);
+  bank.name = name;
+  bank.arkName = name;
+  bank.fromArk = true;
+}
+
+async function loadAllBanksFromArk() {
+  if (!connected) return;
+  busy = true; updateButtons();
+  try {
+    progress('Reading the sample table of the ARK', 0);
+    const tables = await readArkTable();
+    if (!tables) log('Could not read /SAMPLES/WAVTABLE.DAT: the order shown is the one of a fresh import (alphabetical)', 'warn');
+    for (let b = 0; b < NUM_BANKS; b++) {
+      progress(`Reading bank ${b + 1} from the ARK`, b / NUM_BANKS);
+      await loadBankFromArk(b, tables ? tables[b] : null);
+      renderAll();
+    }
+    const total = banks.reduce((s, bk) => s + bk.items.filter((i) => i.source === 'ark').length, 0);
+    log(`Read ${total} samples from the ARK`, 'success');
+  } catch (err) {
+    log('Could not read the banks: ' + err.message, 'error');
+  }
+  progress(null);
+  busy = false; updateButtons();
+}
+
+async function reloadBank() {
+  if (!connected || busy) return;
+  if (bankDirty(current) && !await ask('Read bank again', `Discard the changes in bank ${current + 1} and read it again from the ARK? Samples added from the computer stay.`, 'Read again')) return;
+  busy = true; updateButtons();
+  try { await loadBankFromArk(current); } catch (err) { log('Could not read the bank: ' + err.message, 'error'); }
+  busy = false; updateButtons();
+  renderAll();
+}
+
+// ── Order of the samples on the ARK ──
+// /SAMPLES/WAVTABLE.DAT (sampleManagerUsb.h, saveAudioTable): 8 × int16 with the count of each bank,
+// then the entries of every bank in order, AudioFileEntry = 40 bytes:
+//   char fileName[30] ("name.raw") · 2 padding · uint32 size · uint8 channels · bool valid · 2 padding
+const TABLE_ENTRY_BYTES = 40;
+
+// Returns 8 arrays with the names (without extension) in the ARK's order, or null if it can't be read
+async function readArkTable() {
+  let data;
+  try { data = await downloadBytes('/SAMPLES/WAVTABLE.DAT'); } catch (e) { return null; }
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  if (data.length < 16) return null;
+  const counts = [];
+  for (let b = 0; b < NUM_BANKS; b++) counts.push(view.getInt16(b * 2, true));
+  const total = counts.reduce((s, n) => s + n, 0);
+  if (counts.some((n) => n < 0 || n > MAX_PER_BANK) || data.length !== 16 + total * TABLE_ENTRY_BYTES) return null;
+  let pos = 16;
+  return counts.map((n) => {
+    const names = [];
+    for (let i = 0; i < n; i++, pos += TABLE_ENTRY_BYTES) {
+      let name = '';
+      for (let k = 0; k < 30 && data[pos + k]; k++) name += String.fromCharCode(data[pos + k]);
+      if (data[pos + 37]) names.push(name.replace(/\.raw$/i, ''));
+    }
+    return names;
+  });
+}
+
+// strcasecmp, as the firmware sorts the new samples (compareFilenames)
+function arkCompare(a, b) {
+  const x = a.toLowerCase(), y = b.toLowerCase();
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+// Puts the items in the order the ARK will give them after importing (importBankFromSD):
+// a sample it already had keeps its place, the removed ones leave holes, the new ones (sorted
+// alphabetically) fill the holes first and then go at the end, and at last the holes are closed.
+function sortBank(bank) {
+  const base = (name) => name.slice(0, -4);
+  const byBase = new Map(bank.items.map((it) => [base(it.name), it]));
+  const slots = (bank.table || []).map((t) => byBase.get(t) || null);
+  const placed = new Set(slots.filter(Boolean));
+  const fresh = bank.items.filter((it) => !placed.has(it)).sort((x, y) => arkCompare(x.name, y.name));
+  for (const it of fresh) {
+    const hole = slots.indexOf(null);
+    if (hole >= 0) slots[hole] = it; else slots.push(it);
+  }
+  bank.items = slots.filter(Boolean);
+}
+
+// ── Choosing the order: the ARK has no order of its own, so the names get a number in front
+const ORDER_PREFIX = /^\d{2,3}[ _-]+/;
+
+function moveItem(b, id, toIndex) {
+  const bank = banks[b];
+  const from = bank.items.findIndex((it) => it.id === id);
+  if (from < 0) return;
+  const order = bank.items.slice();
+  const [it] = order.splice(from, 1);
+  order.splice(Math.max(0, Math.min(order.length, toIndex > from ? toIndex - 1 : toIndex)), 0, it);
+  if (order.every((x, i) => x === bank.items[i])) return;
+  numberItems(b, order);
+}
+
+// Names the items 01 x.wav, 02 y.wav… in this order (001… if there are more than 99)
+function numberItems(b, order) {
+  const bank = banks[b];
+  const width = order.length > 99 ? 3 : 2;
+  const oldNames = order.map((it) => it.name);
+  let changed = 0;
+  // A sample that keeps a name the ARK already has keeps its old place: if that breaks the
+  // order, another separator gives them all new names
+  for (const sep of [' ', '_', '-']) {
+    changed = 0;
+    order.forEach((it, i) => {
+      const rest = oldNames[i].slice(0, -4).replace(ORDER_PREFIX, '') || 'sample';
+      const name = ArkAudio.arkFileName(String(i + 1).padStart(width, '0') + sep + rest);
+      if (name !== oldNames[i]) changed++;
+      it.name = name;
+    });
+    bank.items = order.slice();
+    sortBank(bank);
+    if (bank.items.every((x, i) => x === order[i])) break;
+  }
+  const reupload = bank.items.filter((it) => it.source === 'ark' && it.name !== it.arkName).length;
+  if (changed) log(`Bank ${b + 1}: samples numbered to keep this order on the ARK${reupload ? ` (saving renames ${reupload} samples on the ARK)` : ''}`);
+  if (bank.items.some((x, i) => x !== order[i])) log(`Bank ${b + 1}: the ARK will not keep exactly this order`, 'warn');
+  renderAll();
+}
+
+function bankDirty(b) {
+  const bank = banks[b];
+  if (bank.removed.length) return true;
+  if (bank.items.some((it) => it.source === 'local' || it.name !== it.arkName)) return true;
+  return bank.fromArk && bank.name !== bank.arkName;
+}
+
+async function saveBankToArk(b) {
+  if (!connected || busy) return;
+  const bank = banks[b];
+  if (bank.items.some((it) => it.state === 'converting')) { log('Wait until the conversion finishes', 'warn'); return; }
+  const broken = bank.items.filter((it) => it.state === 'error');
+  if (broken.length) log(`Bank ${b + 1}: ${broken.length} samples could not be converted and are left out`, 'warn');
+
+  busy = true; updateButtons();
+  const dir = wavDir(b);
+  const renamed = bank.items.filter((it) => it.source === 'ark' && it.name !== it.arkName);
+  const added = bank.items.filter((it) => it.source === 'local' && it.state === 'ready');
+  let failed = 0;
+  try {
+    await arkMkdir('/WAV');
+    await arkMkdir(dir);
+
+    // 1. Fetch the samples that change name (the ARK has no rename)
+    for (let i = 0; i < renamed.length; i++) {
+      const it = renamed[i];
+      if (!it.bytes) {
+        progress(`Bank ${b + 1}: reading ${it.arkName}`, i / Math.max(1, renamed.length));
+        it.bytes = await downloadBytes(`${dir}/${it.arkName}`);
+      }
+    }
+
+    // 2. Delete first: so a name used again (or the same name in other case) is not deleted after uploading it
+    const toDelete = [...bank.removed, ...renamed.map((it) => it.arkName)];
+    for (let i = 0; i < toDelete.length; i++) {
+      progress(`Bank ${b + 1}: deleting ${toDelete[i]}`, i / toDelete.length);
+      try { await arkDelete(`${dir}/${toDelete[i]}`); } catch (err) { if (!connected) throw err; log(`Could not delete ${toDelete[i]}: ${err.message}`, 'warn'); }
+    }
+    const deletedNames = new Set(bank.removed.map((n) => n.toLowerCase()));
+    bank.removed = [];
+
+    // 3. Upload
+    const uploads = [...renamed, ...added];
+    for (let i = 0; i < uploads.length; i++) {
+      const it = uploads[i];
+      try {
+        await uploadBytes(`${dir}/${it.name}`, it.bytes, (c, n) => progress(`Bank ${b + 1}: ${it.name} (${i + 1}/${uploads.length})`, (i + c / n) / uploads.length));
+        if (it.source === 'local' && deletedNames.has(it.name.toLowerCase())) {
+          log(`${it.name} replaces a sample with the same name. The ARK only re-imports it if its length or channels changed; if not, give it a new name.`, 'warn');
+        }
+        it.source = 'ark';
+        it.arkName = it.name;
+        it.arkSize = it.bytes.byteLength;
+        it.state = 'ark';
+      } catch (err) {
+        if (!connected) throw err;
+        log(`Upload failed: ${it.name}: ${err.message}`, 'error');
+        failed++;
+      }
+    }
+
+    // 4. Bank name
+    if (bank.name !== bank.arkName || !bank.fromArk) {
+      await arkMkdir('/SAMPLES');
+      await arkMkdir(`/SAMPLES/${b + 1}`);
+      await uploadBytes(`/SAMPLES/${b + 1}/BANK.TXT`, new TextEncoder().encode(bank.name));
+      if (bank.arkName !== null && bank.name !== bank.arkName) log(`Bank ${b + 1} is now "${bank.name}" (shows after restarting the ARK)`, 'success');
+      bank.arkName = bank.name;
+      bank.fromArk = true;
+    }
+
+    if (failed) log(`Bank ${b + 1}: saved with ${failed} errors`, 'error');
+    else log(`Bank ${b + 1} saved to the ARK (${uploads.length} uploaded, ${toDelete.length - renamed.length} deleted)`, 'success');
+  } catch (err) {
+    log(`Bank ${b + 1}: save failed: ${err.message}`, 'error');
+  }
+  progress(null);
+  busy = false; updateButtons();
+  renderAll();
+}
+
+async function saveAllToArk() {
+  const dirty = banks.map((_, b) => b).filter(bankDirty);
+  if (!dirty.length) { log('Nothing to save: no bank has changes'); return; }
+  for (const b of dirty) await saveBankToArk(b);
+}
+
+// ═══════════════════════════════════════════════
+//  CONVERSION (Web Worker)
+// ═══════════════════════════════════════════════
+// Opened as a local file (file://) the browser does not allow workers: then it converts in the page
+let worker = null;
+try { worker = new Worker('convert-worker.js'); } catch (e) { worker = null; }
+const workerJobs = new Map();
+let nextJobId = 1;
+if (worker) {
+  worker.onmessage = (e) => {
+    const job = workerJobs.get(e.data.id);
+    workerJobs.delete(e.data.id);
+    if (job) job.resolve(e.data);
+  };
+  // If the worker can't load, what was sent to it is converted here
+  worker.onerror = (e) => {
+    e.preventDefault();
+    worker = null;
+    for (const job of workerJobs.values()) convertHere(job.message).then(job.resolve);
+    workerJobs.clear();
+  };
+}
+
+// Same as the worker: { wav, info } | { needsBrowser } | { error }
+async function convertHere(message) {
+  await sleep(0);   // lets the page paint between samples
+  try {
+    const decoded = message.audio || ArkAudio.decodeFile(message.buffer);
+    if (!decoded) return { needsBrowser: true };
+    return ArkAudio.convert(decoded, message.options);
+  } catch (err) {
+    return { error: err.message || String(err) };
+  }
+}
+
+function workerCall(message) {
+  if (!worker) return convertHere(message);
+  return new Promise((resolve) => {
+    const id = nextJobId++;
+    workerJobs.set(id, { resolve, message });
+    // Without transferring: if the worker fails, the data is still here to convert in the page
+    worker.postMessage({ ...message, id });
+  });
+}
+
+function readOptions() {
+  const num = (id, def) => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : def; };
+  return {
+    mono: document.getElementById('optMono').checked,
+    normalize: document.getElementById('optNormalize').checked,
+    normalizeDb: Math.min(0, num('optNormalizeDb', -0.3)),
+    trim: document.getElementById('optTrim').checked,
+    trimDb: num('optTrimDb', -60),
+    fadeInMs: Math.max(0, num('optFadeIn', 0)),
+    fadeOutMs: Math.max(0, num('optFadeOut', 0)),
+    dither: document.getElementById('optDither').checked ? 'tpdf' : 'none',
+    shaping: document.getElementById('optDither').checked && document.getElementById('optShaping').checked,
+  };
+}
+
+// One conversion at a time: the worker does them in order and memory stays low
+let convertChain = Promise.resolve();
+let convertPending = 0;
+
+function convertItem(item) {
+  const job = item.job = (item.job || 0) + 1;
+  item.state = 'converting';
+  convertPending++;
+  updateConvertProgress();
+  convertChain = convertChain.then(async () => {
+    try {
+      if (job !== item.job) return;
+      const options = readOptions();
+      let r = await workerCall({ buffer: await item.file.arrayBuffer(), options });
+      if (r.needsBrowser) {
+        let audio;
+        try { audio = await ArkAudio.decodeWithBrowser(await item.file.arrayBuffer()); }
+        catch (e) { throw new Error('not an audio file this browser can read'); }
+        r = await workerCall({ audio, options });
+      }
+      if (job !== item.job) return;
+      if (r.error) { item.state = 'error'; item.error = r.error; log(`${item.origin}: ${r.error}`, 'error'); }
+      else {
+        item.state = 'ready';
+        item.bytes = new Uint8Array(r.wav);
+        item.info = r.info;
+        item.error = null;
+        if (r.info.clipped) log(`${item.name}: ${r.info.clipped} samples clipped. Turn on Normalize to avoid it.`, 'warn');
+      }
+    } catch (err) {
+      if (job === item.job) { item.state = 'error'; item.error = err.message; log(`${item.origin}: ${err.message}`, 'error'); }
+    } finally {
+      convertPending--;
+      updateConvertProgress();
+      scheduleRender();
+    }
+  });
+}
+
+function updateConvertProgress() {
+  if (busy) return;
+  if (convertPending > 0) progress(`Converting… ${convertPending} left`, 0);
+  else progress(null);
+  updateButtons();
+}
+
+let optionsTimer = null;
+function onOptionsChange() {
+  clearTimeout(optionsTimer);
+  optionsTimer = setTimeout(() => {
+    let n = 0;
+    for (const bank of banks) for (const it of bank.items) if (it.source === 'local' && it.file) { convertItem(it); n++; }
+    if (n) log(`Converting ${n} samples again with the new options`);
+    renderBank();
+  }, 300);
+}
+
+// ═══════════════════════════════════════════════
+//  ADDING SAMPLES
+// ═══════════════════════════════════════════════
+function uniqueName(b, wanted, self) {
+  const taken = new Set(banks[b].items.filter((it) => it !== self).map((it) => it.name.toLowerCase()));
+  let name = ArkAudio.arkFileName(wanted);
+  if (!taken.has(name.toLowerCase())) return name;
+  const base = name.slice(0, -4);
+  for (let n = 2; n < 1000; n++) {
+    const suffix = ' ' + n;
+    name = base.slice(0, ArkAudio.ARK_MAX_NAME - 4 - suffix.length).trimEnd() + suffix + '.wav';
+    if (!taken.has(name.toLowerCase())) return name;
+  }
+  return name;
+}
+
+// files: [{ file: File, origin: 'folder/x.wav' }]
+function addFiles(b, files) {
+  const bank = banks[b];
+  const room = MAX_PER_BANK - bank.items.length;
+  if (files.length > room) log(`Bank ${b + 1} is full: only ${Math.max(0, room)} of ${files.length} samples added (max ${MAX_PER_BANK})`, 'warn');
+  const added = files.slice(0, Math.max(0, room));
+  for (const f of added) {
+    const item = { id: nextItemId++, source: 'local', arkName: null, file: f.file, origin: f.origin || f.file.name, state: 'converting' };
+    item.name = uniqueName(b, f.file.name, item);
+    bank.items.push(item);
+    convertItem(item);
+  }
+  sortBank(bank);
+  if (added.length) log(`${added.length} sample${added.length === 1 ? "" : "s"} added to bank ${b + 1}`);
+  renderAll();
+}
+
+function removeItem(id) {
+  const bank = banks[current];
+  const idx = bank.items.findIndex((it) => it.id === id);
+  if (idx < 0) return;
+  const it = bank.items[idx];
+  stopPreviewIf('bank:' + id);
+  if (it.source === 'ark') bank.removed.push(it.arkName);
+  else it.job++;   // cancels a conversion in progress
+  bank.items.splice(idx, 1);
+  renderAll();
+}
+
+async function clearBank() {
+  const bank = banks[current];
+  if (!bank.items.length) return;
+  if (!await ask('Clear bank', `Remove the ${bank.items.length} samples of bank ${current + 1}?` + (bank.fromArk ? '\nNothing is deleted on the ARK until you save.' : ''), 'Clear')) return;
+  for (const it of bank.items) { if (it.source === 'ark') bank.removed.push(it.arkName); else it.job++; }
+  bank.items = [];
+  stopPreview();
+  renderAll();
+}
+
+function renameItem(id, input) {
+  const bank = banks[current];
+  const it = bank.items.find((x) => x.id === id);
+  if (!it) return;
+  const wanted = input.value.trim();
+  if (!wanted) { input.value = it.name; return; }
+  const name = uniqueName(current, /\.wav$/i.test(wanted) ? wanted : wanted + '.wav', it);
+  if (name !== it.name) {
+    if (name !== ArkAudio.arkFileName(wanted)) log(`Renamed to "${name}" (only letters, numbers and _ - + # ( ), up to ${ArkAudio.ARK_MAX_NAME} characters)`, 'warn');
+    it.name = name;
+    sortBank(bank);
+  }
+  renderAll();
+}
+
+function onBankNameInput() {
+  const input = document.getElementById('bankName');
+  const clean = ArkAudio.arkBankName(input.value);
+  if (clean !== input.value) input.value = clean;
+  banks[current].name = clean || DEFAULT_BANK_NAMES[current];
+  renderTabs();
+  updateButtons();
+}
+
+// ── Drag & drop ──
+// From the disk list: 'application/x-ark-disk' with the indexes. From the system: files and folders.
+function readEntryAsFile(entry) { return new Promise((resolve, reject) => entry.file(resolve, reject)); }
+function readDirEntries(rd) { return new Promise((resolve, reject) => rd.readEntries(resolve, reject)); }
+async function collectEntry(entry, prefix, out) {
+  if (entry.isFile) {
+    if (AUDIO_EXT.test(entry.name)) out.push({ file: await readEntryAsFile(entry), origin: prefix + entry.name });
+  } else if (entry.isDirectory) {
+    const rd = entry.createReader();
+    let batch;
+    do {
+      batch = await readDirEntries(rd);
+      for (const e of batch) await collectEntry(e, prefix + entry.name + '/', out);
+    } while (batch.length);
+  }
+}
+
+// Moving a sample inside the bank: the drop point says where it goes
+const ROW_TYPE = 'application/x-ark-row';
+let rowDragId = null;
+
+function rowDropIndex(e) {
+  const rows = [...document.querySelectorAll('#bankList .bank-row')];
+  for (let k = 0; k < rows.length; k++) {
+    const r = rows[k].getBoundingClientRect();
+    if (e.clientY < r.top + r.height / 2) return k;
+  }
+  return rows.length;
+}
+
+function showRowDropMark(index) {
+  document.querySelectorAll('#bankList .bank-row').forEach((row, k) => {
+    row.classList.toggle('drop-before', k === index);
+    row.classList.toggle('drop-after', index === k + 1 && k === document.querySelectorAll('#bankList .bank-row').length - 1);
+  });
+}
+
+async function handleDrop(e, b) {
+  e.preventDefault();
+  if (e.dataTransfer.types.includes(ROW_TYPE)) {
+    const id = +e.dataTransfer.getData(ROW_TYPE);
+    showRowDropMark(-1);
+    if (b === current && e.currentTarget.id === 'bankList') moveItem(current, id, rowDropIndex(e));
+    return;
+  }
+  const disk = e.dataTransfer.getData('application/x-ark-disk');
+  if (disk) {
+    const files = [];
+    for (const i of JSON.parse(disk)) {
+      const d = diskFiles[i];
+      if (d) files.push({ file: await d.handle.getFile(), origin: d.path });
+    }
+    addFiles(b, files);
+    return;
+  }
+  const out = [];
+  const entries = [...e.dataTransfer.items].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if (entries.length) for (const en of entries) await collectEntry(en, '', out);
+  else for (const f of e.dataTransfer.files) if (AUDIO_EXT.test(f.name)) out.push({ file: f, origin: f.name });
+  if (!out.length) { log('No audio files in what was dropped', 'warn'); return; }
+  addFiles(b, out);
+}
+
+function setupDropTarget(el, getBank) {
+  let depth = 0;
+  const isRow = (e) => e.dataTransfer.types.includes(ROW_TYPE);
+  el.addEventListener('dragenter', (e) => {
+    e.preventDefault();
+    depth++;
+    if (!isRow(e)) el.classList.add('drop');
+  });
+  el.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (isRow(e)) {
+      // Rows only move inside the list of their bank
+      const here = el.id === 'bankList';
+      e.dataTransfer.dropEffect = here ? 'move' : 'none';
+      if (here) showRowDropMark(rowDropIndex(e));
+    } else {
+      e.dataTransfer.dropEffect = 'copy';
+    }
+  });
+  el.addEventListener('dragleave', () => {
+    if (--depth <= 0) { depth = 0; el.classList.remove('drop'); if (el.id === 'bankList') showRowDropMark(-1); }
+  });
+  el.addEventListener('drop', (e) => { depth = 0; el.classList.remove('drop'); handleDrop(e, getBank()); });
+}
+
+// Dropping anywhere else must not open the file in the tab
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+
+// ═══════════════════════════════════════════════
+//  COMPUTER: browse folders and search the sample library
+// ═══════════════════════════════════════════════
+// Without text in the search box the list shows one folder (subfolders, then samples).
+// With text it searches the current folder and everything under it.
+let diskFiles = [];       // { name, path, lower, dir, handle }
+let diskDirs = new Map(); // 'a/b' → { name, path, dirs: [paths], files: [indexes], total }
+let diskRootName = '';
+let diskDir = '';         // folder shown ('' = the one opened)
+let diskShown = [];       // keys in the list: number = file index, string = folder path
+const diskSelected = new Set();   // file indexes
+let diskCursor = null;    // key of the row the keyboard is on
+let diskScanToken = 0;
+let diskScanning = false;
+const DISK_MAX_SHOWN = 400;
+const SKIP_DIRS = /^(\.|\$RECYCLE\.BIN$|System Volume Information$|node_modules$)/i;
+const isDirKey = (k) => typeof k === 'string';
+const parentDir = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+
+function diskNode(path) {
+  let node = diskDirs.get(path);
+  if (!node) {
+    node = { name: path.split('/').pop(), path, dirs: [], files: [], total: 0 };
+    diskDirs.set(path, node);
+    if (path) diskNode(parentDir(path)).dirs.push(path);
+  }
+  return node;
+}
+
+async function openDiskFolder() {
+  if (!('showDirectoryPicker' in window)) { log('This browser cannot open folders. Use Chrome or Edge.', 'error'); return; }
+  let dir;
+  try { dir = await window.showDirectoryPicker({ id: 'ark-library', mode: 'read' }); } catch (e) { return; }
+  await loadDiskFolder(dir);
+}
+
+// dir: a FileSystemDirectoryHandle (or anything with name + entries())
+async function loadDiskFolder(dir) {
+  const token = ++diskScanToken;
+  diskFiles = [];
+  diskDirs = new Map();
+  diskRootName = dir.name;
+  diskDir = '';
+  diskCursor = null;
+  diskSelected.clear();
+  diskScanning = true;
+  diskNode('');
+  const counter = document.getElementById('diskCount');
+  let lastPaint = 0;
+  async function scan(handle, path) {
+    diskNode(path);
+    for await (const [name, h] of handle.entries()) {
+      if (token !== diskScanToken) return;
+      if (h.kind === 'directory') {
+        if (!SKIP_DIRS.test(name)) await scan(h, path ? path + '/' + name : name);
+      } else if (AUDIO_EXT.test(name) && name[0] !== '.') {
+        const full = path ? path + '/' + name : name;
+        diskFiles.push({ name, path: full, lower: full.toLowerCase(), dir: path, handle: h });
+        if (performance.now() - lastPaint > 250) { lastPaint = performance.now(); counter.textContent = `${diskFiles.length} files…`; }
+      }
+    }
+  }
+  log(`Scanning "${dir.name}"…`);
+  renderDisk();
+  try { await scan(dir, ''); } catch (err) { log('Could not read the whole folder: ' + err.message, 'warn'); }
+  if (token !== diskScanToken) return;
+  diskScanning = false;
+
+  // Sorted once at the end: folders and samples by name, and how many samples each folder holds
+  diskFiles.sort((x, y) => x.lower.localeCompare(y.lower));
+  diskFiles.forEach((f, i) => diskDirs.get(f.dir).files.push(i));
+  for (const f of diskFiles) {
+    for (let d = f.dir; ; d = parentDir(d)) {
+      diskDirs.get(d).total++;
+      if (!d) break;
+    }
+  }
+  for (const node of diskDirs.values()) node.dirs.sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
+  log(`"${dir.name}": ${diskFiles.length} audio files`, 'success');
+  renderDisk();
+  if (diskShown.length) diskCursor = diskShown[0];
+  renderDisk();
+  document.getElementById('diskList').focus({ preventScroll: true });
+}
+
+function diskSearchWords() {
+  return document.getElementById('diskSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+function renderCrumbs() {
+  const el = document.getElementById('diskCrumbs');
+  if (!diskRootName) { el.innerHTML = ''; return; }
+  const parts = diskDir ? diskDir.split('/') : [];
+  let html = `<span class="crumb${parts.length ? '' : ' active'}" data-dir="">${escapeHtml(diskRootName)}</span>`;
+  parts.forEach((p, k) => {
+    const path = parts.slice(0, k + 1).join('/');
+    html += `<span class="crumb-sep">/</span><span class="crumb${k === parts.length - 1 ? ' active' : ''}" data-dir="${escapeHtml(path)}">${escapeHtml(p)}</span>`;
+  });
+  el.innerHTML = html;
+}
+
+function renderDisk() {
+  const list = document.getElementById('diskList');
+  const words = diskSearchWords();
+  renderCrumbs();
+  diskShown = [];
+  if (!diskRootName) return;
+
+  const node = diskDirs.get(diskDir) || diskNode('');
+  if (diskScanning) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">📁</div><div class="empty-text">Reading the folder…</div></div>`;
+    return;
+  }
+  if (words.length) {
+    const prefix = diskDir ? diskDir.toLowerCase() + '/' : '';
+    for (let i = 0; i < diskFiles.length; i++) {
+      const f = diskFiles[i];
+      if (prefix && !f.lower.startsWith(prefix)) continue;
+      const rel = f.lower.slice(prefix.length);
+      if (words.every((w) => rel.includes(w))) diskShown.push(i);
+    }
+  } else {
+    // Folders without samples (anywhere inside) are left out
+    for (const d of node.dirs) if (diskDirs.get(d).total > 0) diskShown.push(d);
+    diskShown.push(...node.files);
+  }
+
+  const fileCount = diskShown.filter((k) => !isDirKey(k)).length;
+  document.getElementById('diskCount').textContent = words.length ? `${fileCount} found` : `${node.total} files`;
+  for (const i of [...diskSelected]) if (!diskShown.includes(i)) diskSelected.delete(i);
+  if (diskCursor !== null && !diskShown.includes(diskCursor)) diskCursor = null;
+  document.getElementById('addSelectedBtn').disabled = diskSelected.size === 0;
+
+  if (!diskShown.length) {
+    list.innerHTML = words.length
+      ? `<div class="empty"><div class="empty-icon">⌕</div><div class="empty-text">Nothing found</div><div class="empty-hint">Searching in ${escapeHtml(diskDir || diskRootName)} and its subfolders</div></div>`
+      : `<div class="empty"><div class="empty-icon">📁</div><div class="empty-text">No samples in this folder</div></div>`;
+    return;
+  }
+  const shown = diskShown.slice(0, DISK_MAX_SHOWN);
+  let html = shown.map((k) => {
+    if (isDirKey(k)) {
+      const d = diskDirs.get(k);
+      return `<div class="row disk-row dir-row${diskCursor === k ? ' cursor' : ''}" data-dir="${escapeHtml(k)}" title="Double-click or → to open">
+        <span class="dir-icon">📁</span>
+        <div class="row-name">${escapeHtml(d.name)}</div>
+        <span class="row-meta">${d.total}</span>
+        <button class="icon-btn add" title="Add every sample in this folder to bank ${current + 1}">+</button>
+      </div>`;
+    }
+    const f = diskFiles[k];
+    const key = 'disk:' + k;
+    // While searching, the folder (from the current one) says where each sample is
+    const rel = f.dir.slice(diskDir ? diskDir.length + 1 : 0);
+    const where = words.length && rel ? `<div class="row-path">${escapeHtml(rel)}</div>` : '';
+    return `<div class="row disk-row${diskSelected.has(k) ? ' selected' : ''}${diskCursor === k ? ' cursor' : ''}" draggable="true" data-i="${k}">
+      <button class="icon-btn play" data-key="${key}" title="Listen">${playIcon(key)}</button>
+      <div style="min-width:0"><div class="row-name">${escapeHtml(f.name)}</div>${where}</div>
+      <span></span>
+      <button class="icon-btn add" title="Add to bank ${current + 1}">+</button>
+    </div>`;
+  }).join('');
+  if (diskShown.length > DISK_MAX_SHOWN) {
+    html += `<div class="empty-hint" style="padding:12px;text-align:center">${diskShown.length - DISK_MAX_SHOWN} more… type more words to narrow the search</div>`;
+  }
+  list.innerHTML = html;
+}
+
+function openDiskDir(path, cursorOn) {
+  diskDir = path;
+  diskSelected.clear();
+  document.getElementById('diskSearch').value = '';
+  diskCursor = cursorOn === undefined ? null : cursorOn;
+  renderDisk();
+  if (diskCursor === null && diskShown.length) { diskCursor = diskShown[0]; renderDisk(); }
+  scrollToCursor();
+  document.getElementById('diskList').focus({ preventScroll: true });
+}
+
+function diskUp() {
+  if (!diskDir) return;
+  openDiskDir(parentDir(diskDir), diskDir);
+}
+
+function scrollToCursor() {
+  if (diskCursor === null) return;
+  const sel = isDirKey(diskCursor) ? `.disk-row[data-dir="${CSS.escape(diskCursor)}"]` : `.disk-row[data-i="${diskCursor}"]`;
+  const row = document.querySelector('#diskList ' + sel);
+  if (row) row.scrollIntoView({ block: 'nearest' });
+}
+
+// All the samples in a folder and its subfolders
+function filesUnder(path) {
+  const prefix = path + '/';
+  const out = [];
+  diskFiles.forEach((f, i) => { if (f.dir === path || f.dir.startsWith(prefix)) out.push(i); });
+  return out;
+}
+
+document.getElementById('diskCrumbs').addEventListener('click', (e) => {
+  const c = e.target.closest('.crumb');
+  if (c && !c.classList.contains('active')) openDiskDir(c.dataset.dir);
+});
+
+document.getElementById('diskList').addEventListener('click', (e) => {
+  const dirRow = e.target.closest('.dir-row');
+  if (dirRow) {
+    const path = dirRow.dataset.dir;
+    if (e.target.closest('.add')) { addFromDisk(filesUnder(path)); return; }
+    diskCursor = path;
+    diskSelected.clear();
+    stopPreview();
+    renderDisk();
+    return;
+  }
+  const row = e.target.closest('.disk-row');
+  if (!row) return;
+  const i = +row.dataset.i;
+  if (e.target.closest('.play')) { previewDisk(i); return; }
+  if (e.target.closest('.add')) { addFromDisk([i]); return; }
+  if (e.shiftKey && diskCursor !== null) {
+    const a = diskShown.indexOf(diskCursor), z = diskShown.indexOf(i);
+    if (a >= 0 && z >= 0) for (let k = Math.min(a, z); k <= Math.max(a, z); k++) if (!isDirKey(diskShown[k])) diskSelected.add(diskShown[k]);
+  } else if (e.ctrlKey || e.metaKey) {
+    if (diskSelected.has(i)) diskSelected.delete(i); else diskSelected.add(i);
+  } else {
+    diskSelected.clear();
+    diskSelected.add(i);
+    previewDisk(i, true);
+  }
+  diskCursor = i;
+  renderDisk();
+});
+document.getElementById('diskList').addEventListener('dblclick', (e) => {
+  if (e.target.closest('button')) return;
+  const dirRow = e.target.closest('.dir-row');
+  if (dirRow) { openDiskDir(dirRow.dataset.dir); return; }
+  const row = e.target.closest('.disk-row');
+  if (row) addFromDisk([+row.dataset.i]);
+});
+document.getElementById('diskList').addEventListener('dragstart', (e) => {
+  const row = e.target.closest('.disk-row');
+  if (!row || row.classList.contains('dir-row')) return;
+  const i = +row.dataset.i;
+  const ids = diskSelected.has(i) ? [...diskSelected] : [i];
+  e.dataTransfer.setData('application/x-ark-disk', JSON.stringify(ids));
+  e.dataTransfer.effectAllowed = 'copy';
+});
+
+// ── Keyboard: ↑/↓ move (playing each sample), → or Enter opens a folder, ← or Backspace goes up,
+//    Enter adds a sample, Space plays it again, Esc clears the search ──
+function selectDiskAt(pos) {
+  const visible = Math.min(diskShown.length, DISK_MAX_SHOWN);
+  if (!visible) return;
+  pos = Math.max(0, Math.min(visible - 1, pos));
+  const k = diskShown[pos];
+  diskCursor = k;
+  diskSelected.clear();
+  if (!isDirKey(k)) diskSelected.add(k);
+  renderDisk();
+  scrollToCursor();
+  if (isDirKey(k)) stopPreview(); else previewDisk(k, true);
+}
+
+document.getElementById('diskList').addEventListener('mousedown', (e) => {
+  if (e.target.closest('.disk-row')) document.getElementById('diskList').focus({ preventScroll: true });
+});
+document.getElementById('diskList').addEventListener('keydown', (e) => {
+  const pos = diskShown.indexOf(diskCursor);
+  const searching = diskSearchWords().length > 0;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();   // move through the samples, not the scrollbar
+    selectDiskAt(pos < 0 ? 0 : pos + (e.key === 'ArrowDown' ? 1 : -1));
+  } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+    e.preventDefault();
+    selectDiskAt((pos < 0 ? 0 : pos) + (e.key === 'PageDown' ? 10 : -10));
+  } else if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault();
+    selectDiskAt(e.key === 'Home' ? 0 : diskShown.length - 1);
+  } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+    e.preventDefault();
+    if (isDirKey(diskCursor)) openDiskDir(diskCursor);
+    else if (e.key === 'Enter') addSelectedFromDisk();
+  } else if ((e.key === 'ArrowLeft' || e.key === 'Backspace') && !searching) {
+    e.preventDefault();
+    diskUp();
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    if (diskCursor !== null && !isDirKey(diskCursor)) previewDisk(diskCursor, true);
+  } else if (e.key === 'Escape' && searching) {
+    document.getElementById('diskSearch').value = '';
+    renderDisk();
+  } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    // Typing goes to the search box
+    document.getElementById('diskSearch').focus();
+  }
+});
+document.getElementById('diskSearch').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === 'ArrowDown') && diskShown.length) {
+    e.preventDefault();
+    document.getElementById('diskList').focus({ preventScroll: true });
+    selectDiskAt(0);
+  } else if (e.key === 'Escape') {
+    e.target.value = '';
+    renderDisk();
+  }
+});
+
+async function addFromDisk(indexes) {
+  const files = [];
+  for (const i of indexes) files.push({ file: await diskFiles[i].handle.getFile(), origin: diskFiles[i].path });
+  addFiles(current, files);
+}
+function addSelectedFromDisk() { addFromDisk(diskShown.filter((k) => !isDirKey(k) && diskSelected.has(k))); }
+
+// ═══════════════════════════════════════════════
+//  LISTENING
+// ═══════════════════════════════════════════════
+let audioContext = null;
+let playing = null;   // { key, source }
+let loadingKey = null;
+let playToken = 0;
+const PREVIEW_ARK_SECONDS = 3;   // only the start of ARK samples travels over USB
+
+function playIcon(key) { return playing && playing.key === key ? '⏹' : loadingKey === key ? '⏳' : '▶'; }
+function refreshPlayIcons() {
+  document.querySelectorAll('.icon-btn.play').forEach((btn) => {
+    const key = btn.dataset.key;
+    btn.textContent = playIcon(key);
+    btn.classList.toggle('active', (playing && playing.key === key) || loadingKey === key);
+  });
+}
+
+function stopPreview() {
+  playToken++;
+  loadingKey = null;
+  if (playing) { try { playing.source.onended = null; playing.source.stop(); } catch (e) {} playing = null; }
+  refreshPlayIcons();
+}
+function stopPreviewIf(key) { if ((playing && playing.key === key) || loadingKey === key) stopPreview(); }
+
+// load: async () => AudioBuffer. restart: play again even if it's the one playing (click on a row)
+async function togglePreview(key, load, restart) {
+  const wasThis = (playing && playing.key === key) || loadingKey === key;
+  stopPreview();
+  if (wasThis && !restart) return;
+  if (!audioContext) audioContext = new AudioContext();
+  audioContext.resume();   // has to happen inside the click
+  const token = playToken;
+  loadingKey = key;
+  refreshPlayIcons();
+  try {
+    const buffer = await load();
+    if (token !== playToken) return;
+    loadingKey = null;
+    const source = audioContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioContext.destination);
+    source.onended = () => { if (playing && playing.source === source) { playing = null; refreshPlayIcons(); } };
+    source.start();
+    playing = { key, source };
+  } catch (err) {
+    if (token === playToken) { loadingKey = null; log('Cannot play it: ' + err.message, 'error'); }
+  }
+  refreshPlayIcons();
+}
+
+function channelsToBuffer(audio, fadeOut) {
+  const frames = audio.channels[0].length;
+  if (!frames) throw new Error('empty');
+  const buf = audioContext.createBuffer(audio.channels.length, frames, audio.sampleRate);
+  const fade = fadeOut ? Math.min(frames, Math.round(audio.sampleRate * 0.01)) : 0;
+  audio.channels.forEach((ch, c) => {
+    const out = buf.getChannelData(c);
+    for (let i = 0; i < frames; i++) out[i] = ch[i];
+    for (let i = 0; i < fade; i++) out[frames - 1 - i] *= i / fade;
+  });
+  return buf;
+}
+
+async function decodeForPreview(arrayBuffer) {
+  let audio = null;
+  try { audio = ArkAudio.decodeFile(arrayBuffer); } catch (e) {}
+  if (audio) return channelsToBuffer(audio);
+  return audioContext.decodeAudioData(arrayBuffer.slice(0));
+}
+
+function previewDisk(i, restart) {
+  const f = diskFiles[i];
+  togglePreview('disk:' + i, async () => {
+    const bytes = await (await f.handle.getFile()).arrayBuffer();
+    let audio = null;
+    try { audio = ArkAudio.decodeFile(bytes); } catch (e) {}
+    const buffer = audio ? channelsToBuffer(audio) : await audioContext.decodeAudioData(bytes.slice(0));
+    showSampleInfo(f, bytes.byteLength, audio, buffer);
+    return buffer;
+  }, restart);
+}
+
+// ── Ficha del sample (debajo de la lista del ordenador) ──
+// audio: lo que da ArkAudio.decodeFile (WAV/AIFF, con bits y formato) o null si lo ha decodificado el navegador
+function showSampleInfo(f, fileBytes, audio, buffer) {
+  const panel = document.getElementById('sampleInfo');
+  const rate = buffer.sampleRate, frames = buffer.length, nch = buffer.numberOfChannels;
+  const ext = (f.name.split('.').pop() || '').toUpperCase();
+  let peak = 0;
+  for (let c = 0; c < nch; c++) {
+    const d = buffer.getChannelData(c);
+    for (let k = 0; k < d.length; k++) { const a = Math.abs(d[k]); if (a > peak) peak = a; }
+  }
+  const bits = audio ? (audio.format === 'float' ? audio.bitDepth + ' bit float' : audio.bitDepth + ' bit') : 'compressed';
+  document.getElementById('siName').textContent = f.name;
+  document.getElementById('siFormat').textContent = ext;
+  document.getElementById('siChannels').textContent = nch === 1 ? 'mono' : nch === 2 ? 'stereo' : nch + ' ch';
+  document.getElementById('siRate').textContent = (rate / 1000).toFixed(rate % 1000 ? 1 : 0) + ' kHz';
+  document.getElementById('siBits').textContent = bits;
+  document.getElementById('siLength').textContent = formatSeconds(frames / rate);
+  document.getElementById('siPeak').textContent = peak > 0 ? (20 * Math.log10(peak)).toFixed(1) + ' dBFS' : 'silence';
+  document.getElementById('siSize').textContent = formatSize(fileBytes);
+
+  // Lo que hará con él el ARK: 16 bit / 44,1 kHz; mono o estéreo (más de 2 canales: los 2 primeros)
+  const o = readOptions();
+  const outCh = o.mono ? 1 : Math.min(2, nch);
+  const outFrames = Math.round(frames * 44100 / rate);
+  const arkBytes = 44 + outFrames * outCh * 2;
+  const changes = [];
+  if (rate !== 44100) changes.push(`${(rate / 1000).toFixed(rate % 1000 ? 1 : 0)} → 44.1 kHz`);
+  if (!audio || audio.format !== 'int' || audio.bitDepth !== 16) changes.push('→ 16 bit');
+  if (outCh !== nch) changes.push(outCh === 1 ? '→ mono' : '→ 2 channels');
+  if (o.normalize || o.trim || o.fadeInMs > 0 || o.fadeOutMs > 0) changes.push('+ options');
+  const ark = document.getElementById('siArk');
+  ark.className = 'si-ark' + (changes.length ? ' convert' : '');
+  ark.textContent = (changes.length ? 'ARK: converted, ' + changes.join(', ') : 'ARK: copied as it is')
+    + ` · ${formatSize(arkBytes)}`;
+
+  drawSampleWave(buffer);
+  panel.classList.add('show');
+}
+
+function drawSampleWave(buffer) {
+  const canvas = document.getElementById('siWave');
+  const w = canvas.clientWidth || 300, h = canvas.height;
+  canvas.width = w;
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  const style = getComputedStyle(document.documentElement);
+  g.fillStyle = style.getPropertyValue('--border').trim() || '#2a2a32';
+  g.fillRect(0, Math.floor(h / 2), w, 1);
+  g.fillStyle = style.getPropertyValue('--accent').trim() || '#00d4aa';
+  const nch = buffer.numberOfChannels, frames = buffer.length;
+  const data = [];
+  for (let c = 0; c < nch; c++) data.push(buffer.getChannelData(c));
+  // mínimo y máximo de todos los canales en cada columna de píxeles
+  for (let x = 0; x < w; x++) {
+    const a = Math.floor(x * frames / w), b = Math.max(a + 1, Math.floor((x + 1) * frames / w));
+    let lo = 1, hi = -1;
+    for (const d of data) for (let k = a; k < b && k < frames; k++) { if (d[k] < lo) lo = d[k]; if (d[k] > hi) hi = d[k]; }
+    if (hi < lo) continue;
+    const y1 = Math.round((1 - hi) * (h - 1) / 2), y2 = Math.round((1 - lo) * (h - 1) / 2);
+    g.fillRect(x, y1, 1, Math.max(1, y2 - y1 + 1));
+  }
+}
+
+function previewBankItem(id) {
+  const it = banks[current].items.find((x) => x.id === id);
+  if (!it) return;
+  togglePreview('bank:' + id, async () => {
+    if (it.bytes) return channelsToBuffer(ArkAudio.decodeFile(it.bytes.buffer.slice(it.bytes.byteOffset, it.bytes.byteOffset + it.bytes.byteLength)));
+    if (it.state === 'converting') throw new Error('still converting');
+    if (it.state === 'error') throw new Error(it.error);
+    if (!connected) throw new Error('connect the ARK to listen to its samples');
+    const path = `${wavDir(current)}/${it.arkName}`;
+    // The start is enough: WAV header + a few seconds of stereo 16 bit
+    const wanted = 4096 + PREVIEW_ARK_SECONDS * 44100 * 4;
+    if (firmwareFeatures.includes(CMD.PARTIAL) && it.arkSize > wanted) {
+      const part = await downloadRange(path, 0, wanted);
+      return channelsToBuffer(ArkAudio.decodeFile(part.buffer), true);
+    }
+    it.bytes = await downloadBytes(path);
+    return channelsToBuffer(ArkAudio.decodeFile(it.bytes.buffer));
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  SAVE / LOAD ON THE COMPUTER
+// ═══════════════════════════════════════════════
+async function writeFile(dir, name, bytes) {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(bytes);
+  await w.close();
+}
+
+async function saveToComputer(bankList) {
+  if (busy) return;
+  if (!('showDirectoryPicker' in window)) { log('This browser cannot save folders. Use Chrome or Edge.', 'error'); return; }
+  const list = bankList.filter((b) => banks[b].items.length || bankList.length === 1);
+  if (!list.length) { log('The banks are empty'); return; }
+  if (list.some((b) => banks[b].items.some((it) => it.state === 'converting'))) { log('Wait until the conversion finishes', 'warn'); return; }
+  const needArk = list.some((b) => banks[b].items.some((it) => it.source === 'ark' && !it.bytes));
+  if (needArk && !connected) { log('Some samples are on the ARK: connect it to save them', 'error'); return; }
+
+  let root;
+  try { root = await window.showDirectoryPicker({ id: 'ark-export', mode: 'readwrite' }); } catch (e) { return; }
+
+  busy = true; updateButtons();
+  try {
+    const wavRoot = await root.getDirectoryHandle('WAV', { create: true });
+    // WAVs already in those folders that are not in the bank would be mixed in: ask first
+    const extra = [];
+    for (const b of list) {
+      let d;
+      try { d = await wavRoot.getDirectoryHandle(String(b + 1)); } catch (e) { continue; }
+      const keep = new Set(banks[b].items.map((it) => it.name.toLowerCase()));
+      for await (const [name, h] of d.entries()) if (h.kind === 'file' && /\.wav$/i.test(name) && !keep.has(name.toLowerCase())) extra.push({ d, name, b });
+    }
+    if (extra.length && await ask('Folder not empty', `${extra.length} WAV files in ${root.name}/WAV are not in these banks (e.g. WAV/${extra[0].b + 1}/${extra[0].name}).\nDelete them so the folder matches the banks?`, 'Delete them')) {
+      for (const x of extra) await x.d.removeEntry(x.name);
+      log(`Deleted ${extra.length} old files in ${root.name}/WAV`);
+    }
+
+    const total = list.reduce((s, b) => s + banks[b].items.length, 0);
+    let done = 0;
+    for (const b of list) {
+      const bank = banks[b];
+      const d = await wavRoot.getDirectoryHandle(String(b + 1), { create: true });
+      for (const it of bank.items) {
+        progress(`Saving ${it.name}`, done / Math.max(1, total));
+        if (it.state === 'error') { done++; continue; }
+        if (!it.bytes) it.bytes = await downloadBytes(`${wavDir(b)}/${it.arkName}`, (r, n) => progress(`Reading ${it.arkName} from the ARK`, (done + r / Math.max(1, n)) / total));
+        await writeFile(d, it.name, it.bytes);
+        done++;
+      }
+      const samplesDir = await (await root.getDirectoryHandle('SAMPLES', { create: true })).getDirectoryHandle(String(b + 1), { create: true });
+      await writeFile(samplesDir, 'BANK.TXT', new TextEncoder().encode(bank.name));
+    }
+    log(`Saved ${done} samples in ${root.name}/WAV`, 'success');
+  } catch (err) {
+    log('Save failed: ' + err.message, 'error');
+  }
+  progress(null);
+  busy = false; updateButtons();
+}
+
+// Opens a folder saved before (or a microSD / USB stick): WAV/1…8 and SAMPLES/n/BANK.TXT
+async function loadFromComputer() {
+  if (busy) return;
+  if (!('showDirectoryPicker' in window)) { log('This browser cannot open folders. Use Chrome or Edge.', 'error'); return; }
+  let root;
+  try { root = await window.showDirectoryPicker({ id: 'ark-export', mode: 'read' }); } catch (e) { return; }
+
+  let wavRoot = null, samplesRoot = null;
+  try { wavRoot = await root.getDirectoryHandle('WAV'); } catch (e) { if (root.name.toUpperCase() === 'WAV') wavRoot = root; }
+  try { samplesRoot = await root.getDirectoryHandle('SAMPLES'); } catch (e) {}
+  if (!wavRoot) { log(`"${root.name}" has no WAV folder`, 'error'); return; }
+
+  const found = [];
+  for (let b = 0; b < NUM_BANKS; b++) {
+    try { found.push({ b, dir: await wavRoot.getDirectoryHandle(String(b + 1)) }); } catch (e) {}
+  }
+  if (!found.length) { log(`"${root.name}/WAV" has no bank folders (1 to 8)`, 'error'); return; }
+  const nums = found.map((f) => f.b + 1).join(', ');
+  if (!await ask('Load banks', `Replace banks ${nums} with the ones in "${root.name}"?\nNothing changes on the ARK until you save.`, 'Load')) return;
+
+  for (const { b, dir } of found) {
+    const bank = banks[b];
+    for (const it of bank.items) { if (it.source === 'ark') bank.removed.push(it.arkName); else it.job++; }
+    bank.items = [];
+    const files = [];
+    for await (const [name, h] of dir.entries()) if (h.kind === 'file' && AUDIO_EXT.test(name) && name[0] !== '.') files.push({ file: await h.getFile(), origin: `WAV/${b + 1}/${name}` });
+    if (samplesRoot) {
+      try {
+        const txt = await (await (await (await samplesRoot.getDirectoryHandle(String(b + 1))).getFileHandle('BANK.TXT')).getFile()).text();
+        bank.name = ArkAudio.arkBankName(txt.split(/[\r\n]/)[0]) || bank.name;
+      } catch (e) {}
+    }
+    addFiles(b, files);
+  }
+  stopPreview();
+  renderAll();
+}
+
+// ═══════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════
+function renderTabs() {
+  document.getElementById('tabs').innerHTML = banks.map((bank, b) =>
+    `<div class="tab${b === current ? ' active' : ''}${bankDirty(b) ? ' dirty' : ''}" data-b="${b}" title="Bank ${b + 1}${bankDirty(b) ? ' (not saved)' : ''}">
+      <span class="tab-num">${b + 1}</span><span class="tab-name">${escapeHtml(bank.name)}</span><span class="tab-count">${bank.items.length}</span>
+    </div>`).join('');
+  document.querySelectorAll('.tab').forEach((tab) => {
+    const b = +tab.dataset.b;
+    tab.onclick = () => { current = b; renderAll(); };
+    setupDropTarget(tab, () => b);
+  });
+}
+
+function itemMeta(it) {
+  if (it.state === 'converting') return { text: 'converting…', cls: '' };
+  if (it.state === 'error') return { text: it.error, cls: 'error' };
+  if (it.source === 'ark' && !it.info) return { text: formatSize(it.arkSize), cls: '' };
+  const i = it.info;
+  const src = i.sourceRate === 44100 && i.sourceBits === 16 ? '' : `${i.sourceRate / 1000}k${i.sourceBits ? '/' + i.sourceBits + (i.sourceFormat === 'float' ? 'f' : '') : ''} → `;
+  const ch = i.channels === 1 ? 'mono' : 'st';
+  const text = `${src}${ch} · ${formatSeconds(i.frames / 44100)}${i.gainDb ? ` · ${i.gainDb > 0 ? '+' : ''}${i.gainDb.toFixed(1)} dB` : ''}${i.clipped ? ' · clipped' : ''}`;
+  return { text, cls: i.clipped ? 'warn' : '' };
+}
+
+function renderBank() {
+  const bank = banks[current];
+  const list = document.getElementById('bankList');
+  const nameInput = document.getElementById('bankName');
+  if (document.activeElement !== nameInput) nameInput.value = bank.name;
+  document.getElementById('bankCount').textContent = `${bank.items.length} / ${MAX_PER_BANK}`;
+  if (!bank.items.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">♫</div><div class="empty-text">Bank ${current + 1} is empty</div>
+      <div class="empty-hint">Drag samples here from the list on the left, or straight from your file explorer (folders too).${connected ? '' : ' Connect the ARK to see what it has.'}</div></div>`;
+    return;
+  }
+  // Keep the focus if the user is typing a name
+  const focused = document.activeElement && document.activeElement.classList.contains('name-input') ? document.activeElement.dataset.id : null;
+  list.innerHTML = bank.items.map((it, n) => {
+    const meta = itemMeta(it);
+    const key = 'bank:' + it.id;
+    const badge = it.source === 'local' ? '<span class="badge new">new</span>'
+      : it.name !== it.arkName ? `<span class="badge ren" title="Was ${escapeHtml(it.arkName)}">renamed</span>` : '';
+    return `<div class="row bank-row" data-id="${it.id}" title="${escapeHtml(it.origin || '')}">
+      <span class="row-num handle" draggable="true" title="Position on the ARK. Drag to move it">${n + 1}</span>
+      <button class="icon-btn play" data-key="${key}" title="Listen">${playIcon(key)}</button>
+      <div class="name-cell"><input type="text" class="name-input" data-id="${it.id}" value="${escapeHtml(it.name)}" maxlength="40" spellcheck="false">${badge}</div>
+      <span class="row-meta ${meta.cls}" title="${escapeHtml(meta.text)}">${escapeHtml(meta.text)}</span>
+      <button class="icon-btn del" title="Remove">✕</button>
+    </div>`;
+  }).join('');
+  if (focused) { const el = list.querySelector(`.name-input[data-id="${focused}"]`); if (el) el.focus(); }
+}
+
+document.getElementById('bankList').addEventListener('click', (e) => {
+  const row = e.target.closest('.bank-row');
+  if (!row) return;
+  const id = +row.dataset.id;
+  if (e.target.closest('.play')) previewBankItem(id);
+  else if (e.target.closest('.del')) removeItem(id);
+});
+document.getElementById('bankList').addEventListener('change', (e) => {
+  if (e.target.classList.contains('name-input')) renameItem(+e.target.dataset.id, e.target);
+});
+document.getElementById('bankList').addEventListener('dragstart', (e) => {
+  const handle = e.target.closest && e.target.closest('.handle');
+  if (!handle) return;
+  const row = handle.closest('.bank-row');
+  rowDragId = +row.dataset.id;
+  e.dataTransfer.setData(ROW_TYPE, String(rowDragId));
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setDragImage(row, 20, row.offsetHeight / 2);
+  row.classList.add('dragging');
+});
+document.getElementById('bankList').addEventListener('dragend', () => {
+  rowDragId = null;
+  showRowDropMark(-1);
+  document.querySelectorAll('#bankList .dragging').forEach((r) => r.classList.remove('dragging'));
+});
+document.getElementById('bankList').addEventListener('keydown', (e) => {
+  // Alt + ↑/↓ on a name moves that sample one place
+  if (e.target.classList.contains('name-input') && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    const id = +e.target.dataset.id;
+    const idx = banks[current].items.findIndex((it) => it.id === id);
+    e.target.blur();
+    moveItem(current, id, e.key === 'ArrowUp' ? idx - 1 : idx + 2);
+    const el = document.querySelector(`#bankList .name-input[data-id="${id}"]`);
+    if (el) el.focus();
+    return;
+  }
+  if (e.target.classList.contains('name-input')) {
+    if (e.key === 'Enter') e.target.blur();
+    if (e.key === 'Escape') { renderBank(); }
+  }
+});
+
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; renderAll(); });
+}
+
+function renderAll() {
+  renderTabs();
+  // Don't rebuild the list under a name being typed
+  if (!(document.activeElement && document.activeElement.classList.contains('name-input'))) renderBank();
+  updateButtons();
+}
+
+function updateButtons() {
+  const anyDirty = banks.some((_, b) => bankDirty(b));
+  document.getElementById('saveArkBtn').disabled = !connected || busy || !bankDirty(current);
+  document.getElementById('saveArkAllBtn').disabled = !connected || busy || !anyDirty;
+  document.getElementById('reloadBankBtn').disabled = !connected || busy;
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (banks.some((_, b) => bankDirty(b))) { e.preventDefault(); e.returnValue = ''; }
+});
+
+setupDropTarget(document.getElementById('bankList'), () => current);
+if (!('serial' in navigator)) log('This browser has no WebSerial: you can prepare banks and save them to the computer, but to talk to the ARK use Chrome or Edge.', 'warn');
+renderAll();
+</script>
+</body>
+</html>

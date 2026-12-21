@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARK · Tesseract Modular</title>
+<meta name="description" content="Tools for the Tesseract Modular ARK: firmware update, file manager and wavetable converter.">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Same palette and components as the File Manager */
+  :root {
+    --bg: #0a0a0b;
+    --surface: #131316;
+    --surface-2: #1a1a1f;
+    --surface-3: #222228;
+    --border: #2a2a32;
+    --border-hover: #3a3a44;
+    --text: #e8e8ec;
+    --text-dim: #8888a0;
+    --text-muted: #55556a;
+    --accent: #00d4aa;
+    --danger: #ff4466;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  header { display: flex; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 32px; height: 32px; background: var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 700; font-size: 14px; color: var(--bg); }
+  .logo-text { font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: 0.5px; }
+  .logo-text span { color: var(--text-dim); font-weight: 400; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 32px; }
+
+  h2 { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+
+  .version { font-family: var(--mono); font-size: 18px; font-weight: 600; }
+  .status { font-size: 14px; line-height: 1.5; color: var(--text-dim); margin: 8px 0 16px; min-height: 21px; }
+  .status.ok { color: var(--accent); }
+  .status.error { color: var(--danger); }
+
+  .btn { font-family: var(--mono); font-size: 12px; font-weight: 500; padding: 8px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); cursor: pointer; transition: all 0.15s ease; white-space: nowrap; }
+  .btn:hover { border-color: var(--border-hover); background: var(--surface-3); }
+  .btn-accent { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; padding: 10px 20px; font-size: 13px; }
+  .btn-accent:hover { opacity: 0.9; background: var(--accent); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn:focus-visible, .tool:focus-visible, summary:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+  .progress { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .progress-track { flex: 1; height: 4px; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 2px; transition: width 0.2s ease; }
+  .progress-percent { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+
+  details { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+  summary { cursor: pointer; }
+  summary:hover { color: var(--text); }
+  details p { margin-top: 10px; }
+  details .btn { margin-top: 10px; }
+
+  .log { margin-top: 10px; font-family: var(--mono); font-size: 11px; line-height: 1.8; overflow-wrap: anywhere; }
+  .log .ok { color: var(--accent); }
+  .log .error { color: var(--danger); }
+
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tool { display: block; padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: inherit; text-decoration: none; transition: all 0.15s ease; }
+  .tool:hover { border-color: var(--accent); background: var(--surface-2); }
+  .tool-name { font-family: var(--mono); font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .tool-name::after { content: ' →'; color: var(--accent); }
+  .tool-text { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+
+  @media (max-width: 640px) {
+    header { padding-left: 16px; padding-right: 16px; }
+    main { padding: 24px 16px 40px; }
+    .tools { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">A</div>
+    <div class="logo-text">ARK <span>· Tesseract Modular</span></div>
+  </div>
+</header>
+
+<main>
+  <section aria-labelledby="toolsTitle">
+    <h2 id="toolsTitle">Tools</h2>
+    <div class="tools">
+      <a class="tool" href="files/">
+        <div class="tool-name">File Manager</div>
+        <div class="tool-text">Browse, upload and download the files on the microSD card over USB.</div>
+      </a>
+      <a class="tool" href="wavetables/">
+        <div class="tool-name">Wavetable Converter</div>
+        <div class="tool-text">Prepare Serum, Vital, WaveEdit and single cycle wavetables for the ARK, and send them over USB.</div>
+      </a>
+      <a class="tool" href="samples/">
+        <div class="tool-name">Sample Manager</div>
+        <div class="tool-text">Search your sample library, build the 8 sample banks, convert to 16 bit / 44.1 kHz and save them to the ARK or the computer.</div>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="firmwareTitle">
+    <h2 id="firmwareTitle">Firmware update</h2>
+    <div class="panel">
+      <div class="version" id="version">Firmware</div>
+      <div class="status" id="status" role="status">Loading…</div>
+
+      <button class="btn btn-accent" id="updateBtn" disabled>Update firmware</button>
+      <button class="btn btn-accent" id="continueBtn" hidden>Continue</button>
+
+      <div class="progress" id="progress" hidden>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <span class="progress-percent" id="progressPercent">0%</span>
+      </div>
+
+      <details id="help">
+        <summary>The ARK does not appear or does not respond</summary>
+        <p>Close the File Manager, the Wavetable Converter and any other program using the ARK. Check that the USB cable carries data. On Linux, the <a href="https://www.pjrc.com/teensy/00-teensy.rules" style="color:inherit">Teensy udev rules</a> must be installed.</p>
+        <p>A failed update does not damage the ARK. If it still does not work, press the small program button on its circuit board once, then press:</p>
+        <button class="btn" id="bootloaderBtn" disabled>Update now</button>
+      </details>
+
+      <details id="logDetails">
+        <summary>Log</summary>
+        <div class="log" id="log" aria-live="polite"></div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="updater.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+kind,name,cpu_avg,cpu_peak,mem,heap,temp
+base,NO_DEVICE,8.96,9.6,9,344064,53.2
+device,SAMPLE_PLAYER_MELODIC,14.77,15.5,11,344064,53.2
+device,SAMPLE_PLAYER,9.81,13.4,36,344064,53.2
